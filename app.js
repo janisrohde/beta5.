@@ -167,7 +167,7 @@ function los() {
     const abteilung = p => abteilungVon(p, ordnung());
     // Beim Einkauf der gewählte Laden, sonst der Name der Liste („dm“). Eine normale Liste wird nie zur Drogerie.
     const aktuellerLaden = () => einkauf?.laden || ladenAusName(D.listen.find(x => x.id === listId)?.name || '') || (istDrogerie(letzterLaden) ? null : letzterLaden);
-    const gruppe = p => gruppeIn(aktuellerLaden(), abteilung(p));
+    const gruppe = p => gruppeIn(aktuellerLaden(), abteilung(p), p.name);
 
     // Was die Wortliste nicht sicher kennt, sortiert die KI ein. Das Ergebnis merkt sich die ganze Familie.
     let sortUhr = null, sortLaeuft = false, sortWarte = 0;
@@ -213,7 +213,7 @@ function los() {
         const o = ordnung();
         const gruppen = new Map();
         const laden = aktuellerLaden();
-        offen.forEach(p => { const a = gruppeIn(laden, abteilungVon(p, o)); if (!gruppen.has(a)) gruppen.set(a, []); gruppen.get(a).push(p); });
+        offen.forEach(p => { const a = gruppeIn(laden, abteilungVon(p, o), p.name); if (!gruppen.has(a)) gruppen.set(a, []); gruppen.get(a).push(p); });
         const reihenfolge = weg(laden);
         const rang = id => { const i = reihenfolge.indexOf(id); return i < 0 ? 999 : i; };
         const folge = [...gruppen.keys()].sort((a, b) => rang(a) - rang(b));

@@ -240,8 +240,10 @@ export function ladenAusName(name) {
     return LAEDEN.find(l => l.id !== 'anderer' && w.includes(falten(l.name)))?.id || null;
 }
 /** Unter welcher Überschrift steht eine Abteilung in diesem Laden? */
-export function gruppeIn(laden, id) {
+export function gruppeIn(laden, id, name = '') {
     if (!istDrogerie(laden)) return PFLEGE_FEIN.some(a => a.id === id) ? 'pflege' : id;
+    // Pflanzendrinks und Trockenware führen Drogerien, auch wenn sie im Supermarkt woanders stehen
+    if (NICHT_IN_DROGERIE.has(id) && /(hafer|mandel|soja|reis|kokos|dinkel|barista).{0,8}(drink|milch|cuisine)|haferdrink|oatly|dmbio|enerbio|quetsch|trocken(obst|fruchte)|knacke|zwieback/.test(falten(name))) return 'lebensmittel';
     return ZU_LEBENSMITTEL.has(id) ? 'lebensmittel' : NICHT_IN_DROGERIE.has(id) ? 'fehlt' : id;
 }
 /** Abteilungen, die man in diesem Laden von Hand wählen kann */
