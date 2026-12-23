@@ -6,8 +6,8 @@
     "id": "./index.html",
     "scope": "./",
     "display": "standalone",
-    "background_color": "#F1F6EC",
-    "theme_color": "#F1F6EC",
+    "background_color": "#FFFFFF",
+    "theme_color": "#FFFFFF",
     "orientation": "portrait",
     "icons": [
         {
@@ -21,6 +21,12 @@
             "sizes": "512x512",
             "type": "image/png",
             "purpose": "any"
+        },
+        {
+            "src": "icon-maske-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
         }
     ],
     "categories": ["shopping", "utilities"],

@@ -2,7 +2,7 @@
 // Alles zwischen Antippen und „Fertig“ ist EIN Gespräch: Jeder Satz wird zusammen mit allem davor
 // verstanden und ergibt einen Entwurf. Bei „Fertig“ wird die ganze Aufnahme noch einmal im Zusammenhang
 // gehört. Erst dieses Ergebnis kommt auf die Liste.
-import { verstehe, findeAufListe } from './verstehen.js?v=3.1.0';
+import { verstehe, findeAufListe } from './verstehen.js?v=3.2.0';
 
 export const SERVER = 'https://einkaufsliste-sprache.janis-rohde.workers.dev';
 const RATE = 16000;
@@ -127,7 +127,7 @@ async function verbinde() {
     stumm.connect(ctx.destination);
     if (ctx.audioWorklet) {
         try {
-            await ctx.audioWorklet.addModule('aufnahme-worklet.js?v=3.1.0');
+            await ctx.audioWorklet.addModule('aufnahme-worklet.js?v=3.2.0');
             knoten = new AudioWorkletNode(ctx, 'aufnahme');
             knoten.port.onmessage = e => { if (an) { letzterBlock = Date.now(); schnitt?.nimm(e.data); } };
         } catch (e) { knoten = null; }

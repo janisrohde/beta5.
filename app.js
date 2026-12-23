@@ -1,9 +1,9 @@
 // Oberfläche: Übersicht, Liste, Einkauf im Laden, Sprache, Fenster.
-import * as D from './daten.js?v=3.1.0';
-import * as S from './sprache.js?v=3.1.0';
-import { LAEDEN, STANDARD_WEG, abteilungVon, gruppeIn, auswahlIn, istDrogerie, ladenAusName, genauBekannt, merkSchluessel, abteilungName, wegFuer, lerneWeg, erkenneAbteilung, speicherKategorie, falten } from './abteilungen.js?v=3.1.0';
-import { leseEingabe, findeAufListe } from './verstehen.js?v=3.1.0';
-import { photoKey } from './photo-key.js?v=3.1.0';
+import * as D from './daten.js?v=3.2.0';
+import * as S from './sprache.js?v=3.2.0';
+import { LAEDEN, STANDARD_WEG, abteilungVon, gruppeIn, auswahlIn, istDrogerie, ladenAusName, genauBekannt, merkSchluessel, abteilungName, wegFuer, lerneWeg, erkenneAbteilung, speicherKategorie, falten } from './abteilungen.js?v=3.2.0';
+import { leseEingabe, findeAufListe } from './verstehen.js?v=3.2.0';
+import { photoKey } from './photo-key.js?v=3.2.0';
 
 const $ = id => document.getElementById(id);
 const el = (tag, klasse, text) => { const e = document.createElement(tag); if (klasse) e.className = klasse; if (text !== undefined) e.textContent = text; return e; };
@@ -492,7 +492,7 @@ function los() {
                 const suche = async () => { if (!aktiv) return; try { const c = await det.detect(video); if (c.length) return gefunden(c[0].rawValue); } catch (e) { /* nächstes Bild */ } setTimeout(suche, 120); };
                 suche();
             } else {
-                if (!window.ZXing) await new Promise((ja, nein) => { const s = el('script'); s.src = 'vendor/zxing.js?v=3.1.0'; s.onload = ja; s.onerror = nein; document.head.append(s); });
+                if (!window.ZXing) await new Promise((ja, nein) => { const s = el('script'); s.src = 'vendor/zxing.js?v=3.2.0'; s.onload = ja; s.onerror = nein; document.head.append(s); });
                 if (!aktiv) return;
                 leser = new window.ZXing.BrowserMultiFormatReader();
                 await leser.decodeFromConstraints(bildWunsch, video, r => { if (r) gefunden(r.getText()); });

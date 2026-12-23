@@ -3,19 +3,26 @@
 // - CSS/JS/Bilder: versioniert (?v=…) aus dem Cache
 // - Firestore, Google-Fonts usw. werden nie abgefangen
 // - Updates: die Seite prüft version.json und lädt sich selbst neu (wie Streak-App)
-const VERSION = '3.1.0';
+const VERSION = '3.2.0';
 const CACHE_NAME = 'einkaufsliste-v9-' + VERSION;
 const CORE = [
     './',
     'index.html',
     'shopping-list.html',
     'auth.html',
-    ...['style.css', 'app.js', 'daten.js', 'sprache.js', 'verstehen.js', 'abteilungen.js', 'photo-key.js', 'auth.js', 'weiter.js', 'aufnahme-worklet.js', 'vendor/firebase.js', 'vendor/zxing.js'].map(f => `${f}?v=${VERSION}`),
-    'schrift/rubik.woff2',
+    ...['style.css', 'app.js', 'daten.js', 'sprache.js', 'verstehen.js', 'abteilungen.js', 'photo-key.js', 'auth.js', 'weiter.js', 'aufnahme-worklet.js', 'zeichnung.js', 'bilder/haufen.svg', 'bilder/oben.svg', 'bilder/logo.svg', 'vendor/firebase.js', 'vendor/zxing.js'].map(f => `${f}?v=${VERSION}`),
     'schrift/nunito.woff2',
+    'schrift/markt.woff2',
+    'bilder/leer.svg',
+    'bilder/strich.svg',
+    'bilder/strich-rot.svg',
+    'bilder/strich-leise.svg',
     'manifest.json',
     'apple-touch-icon.png',
     'icon-192.png',
+    'icon-512.png',
+    'icon-maske-512.png',
+    'favicon-16.png',
     'favicon-32.png'
 ];
 
@@ -24,7 +31,7 @@ self.addEventListener('install', (event) => {
     event.waitUntil(
         caches.open(CACHE_NAME).then((cache) =>
             // Seiten und Programm müssen vollständig da sein, sonst bleibt der alte Stand offline erhalten
-            Promise.all(CORE.map(url => cache.add(new Request(url, { cache: 'reload' })).catch(e => { if (/\.(js|css)\?|index\.html/.test(url)) throw e; })))
+            Promise.all(CORE.map(url => cache.add(new Request(url, { cache: 'reload' })).catch(e => { if (/\.(js|css)\?|index\.html/.test(url) && !url.startsWith('zeichnung')) throw e; })))
         )
     );
 });
@@ -81,5 +88,7 @@ self.addEventListener('fetch', (event) => {
     if (url.pathname.endsWith('version.json')) return; // immer frisch vom Server
 
     const isPage = request.mode === 'navigate' || request.destination === 'document' || url.pathname.endsWith('.html');
+    // Beim Update räumt die alte Seite manchmal auch den neuen Speicher weg: Fehlendes beim Öffnen nachladen
+    if (isPage) event.waitUntil(caches.open(CACHE_NAME).then(c => Promise.all(CORE.map(u => c.match(u).then(r => r || c.add(new Request(u, { cache: 'reload' }))).catch(() => {})))));
     event.respondWith(isPage ? networkFirst(request) : cacheFirst(request));
 });

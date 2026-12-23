@@ -1,31 +1,26 @@
-/* Einkaufsliste 3: ruhige Fläche, große Ziele, alles Wichtige unten am Daumen */
-@font-face { font-family: Rubik; src: url(schrift/rubik.woff2) format('woff2'); font-weight: 300 900; font-display: swap; }
+/* Einkaufsliste 3.2 „Marktstand“: weißes Papier, Tusche und Gemüse; große Ziele, alles Wichtige unten am Daumen */
 @font-face { font-family: 'Nunito Sans'; src: url(schrift/nunito.woff2) format('woff2'); font-weight: 200 1000; font-display: swap; }
+@font-face { font-family: Markt; src: url(schrift/markt.woff2) format('woff2'); font-weight: 400 800; font-display: swap; }
 :root {
-    color-scheme: light dark;
-    --tinte: #1E2A4F; --leise: #56618A; --grund: #F1F6EC; --flaeche: #FFFFFF; --linie: #E0EAD8;
-    --gruen: #27783A; --gruen-tief: #1E5C2C; --gruen-hell: #DDF0DC; --auf-gruen: #FFFFFF;
+    color-scheme: only light;   /* immer hell, auch wenn das Handy im Dunkelmodus ist */
+    --tinte: #1C2B22; --leise: #4B5B50; --grund: #FFFFFF; --flaeche: #FFFFFF; --feld: #F0F5EA; --linie: #D3DDCF; --rand: #9DB09F;
+    --gruen: #1F6B3A; --gruen-tief: #17522C; --gruen-hell: #DDEFC9; --auf-gruen: #FFFFFF;
     --neu: #FFE8D2; --orange: #FF9A3D; --gelb: #FFC53D; --rot: #B3261E;
-    --nacht: #1E2A4F; --auf-nacht: #FFFFFF; --auf-nacht-leise: #DDE3F5;
+    --nacht: #1C2B22; --auf-nacht: #FFFFFF; --auf-nacht-leise: #DCE7DD;
+    /* von Hand gezogene Ecken */
+    --ecke: 20px 26px 18px 28px / 26px 18px 28px 20px; --ecke-klein: 15px 19px 14px 18px / 18px 14px 19px 15px;
     --unten: env(safe-area-inset-bottom, 0px); --oben: env(safe-area-inset-top, 0px);
-}
-@media (prefers-color-scheme: dark) {
-    :root {
-        --tinte: #EEF2FF; --leise: #A9B4D6; --grund: #141B2E; --flaeche: #1F2942; --linie: #2E3A59;
-        --gruen: #7CCB8B; --gruen-tief: #9BDBA7; --gruen-hell: #27452F; --auf-gruen: #0E2214;
-        --neu: #4A3622; --rot: #FFB4AB; --nacht: #2A3860;
-    }
 }
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 body { background: var(--grund); color: var(--tinte); font: 400 1.125rem/1.35 'Nunito Sans', system-ui, sans-serif; }
-h1, h2, h3, .knopf, .losgehen, strong { font-family: Rubik, system-ui, sans-serif; }
+h1, h2, h3, .knopf, .losgehen, strong { font-family: Markt, system-ui, sans-serif; }
 button, input, summary { font: inherit; color: inherit; }
-button { border: 0; background: none; cursor: pointer; touch-action: manipulation; }
-button:active { transform: scale(.98); }
-:focus-visible { outline: 3px solid var(--tinte); outline-offset: 2px; border-radius: 12px; }
+button { border: 0; background: none; cursor: pointer; touch-action: manipulation; transition: transform .16s cubic-bezier(.23, 1, .32, 1); }
+button:active { transform: scale(.97); }
+:focus-visible { outline: 3px solid var(--tinte); outline-offset: 2px; }
 .i { width: 1.625rem; height: 1.625rem; fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; display: block; flex: none; }
 .weg { position: absolute; }
 
@@ -33,8 +28,8 @@ button:active { transform: scale(.98); }
 .ansicht { height: 100%; display: flex; flex-direction: column; }
 .kopf { flex: none; display: flex; align-items: center; gap: 4px; padding: calc(var(--oben) + 10px) 8px 8px; }
 .kopf-start { justify-content: space-between; padding: calc(var(--oben) + 18px) 10px 14px 20px; }
-.kopf h1 { font-size: 1.5rem; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
-.kopf-start h1 { font-size: 1.875rem; }
+.kopf h1 { font-size: 1.5rem; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.kopf-start h1 { font-size: 2.375rem; line-height: 1.05; }
 .titel { flex: 1; min-width: 0; }
 .titel h1 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .titel p { color: var(--leise); font-size: 1rem; }
@@ -43,35 +38,65 @@ button:active { transform: scale(.98); }
 .rolle { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 4px 16px 20px; }
 .fuss { flex: none; padding: 10px 16px calc(var(--unten) + 14px); }
 
-.knopf { min-height: 58px; padding: 10px 24px; border-radius: 29px; background: var(--gruen-hell); color: var(--tinte); font-weight: 500; font-size: 1.1875rem; }
+.knopf { min-height: 58px; padding: 10px 24px; border-radius: var(--ecke); background: var(--gruen-hell); color: var(--tinte); font-weight: 700; font-size: 1.1875rem; }
 .knopf.haupt { background: var(--gruen); color: var(--auf-gruen); }
 .knopf.rot { background: var(--rot); color: #FFF; }
-@media (prefers-color-scheme: dark) { .knopf.rot { color: #3B0906; } }
 .breit { width: 100%; }
 
-/* Übersicht */
-#listen { display: flex; flex-direction: column; gap: 10px; }
-.karte { flex: none; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 76px; padding: 14px 16px 14px 20px; border-radius: 18px; background: var(--flaeche); text-align: left; }
-.karte b { flex: 1; min-width: 0; font: 500 1.25rem/1.25 Rubik, system-ui, sans-serif; overflow-wrap: anywhere; }
+/* Übersicht: der Gemüsehaufen bekommt den Platz unter den Listen und sinkt nach unten, wenn es eng wird */
+#start > * { position: relative; }
+#start > .rolle { flex: 0 1 auto; }
+#start > .fuss { order: 3; }
+.haufen, .oben { pointer-events: none; user-select: none; -webkit-user-select: none; }
+.haufen { --fuss: calc(82px + var(--unten)); --w: min(100vw, 540px, 60vh); order: 2; flex: 1 1 0; min-height: var(--fuss); margin-bottom: calc(-1 * var(--fuss)); container-type: size; }
+.haufen svg { position: absolute; left: 50%; top: max(18px, 100% - var(--w) * .846); width: var(--w); height: calc(var(--w) * .846); transform: translateX(-50%); overflow: visible; }
+/* kein Platz mehr: weißer Grund, die Listen laufen weich aus */
+@container (max-height: 130px) { .haufen svg { display: none; } .haufen::before { content: ''; position: absolute; inset: -22px 0 auto; height: 22px; background: linear-gradient(rgba(255, 255, 255, 0), #FFF); } }
+@media (max-width: 600px) { .nb { display: none; } }
+.oben svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.l { fill: none; stroke: var(--tinte); stroke-width: 8; opacity: .3; }
+#listen { display: flex; flex-direction: column; padding: 0 0 24px; }
+#listen .leer { margin: 20px 20px 10px; text-align: left; color: var(--tinte); font: 700 1.375rem/1.3 Markt, system-ui, sans-serif; }
+#neueListe:focus-visible { box-shadow: 0 0 0 9px #FFF; }
+.karte, .platz { flex: none; background: var(--flaeche) url(bilder/strich.svg) center bottom / calc(100% - 32px) 8px no-repeat; }
+.karte { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 76px; padding: 12px 20px 18px 22px; text-align: left; }
+.karte b { flex: 1; min-width: 0; font: 700 1.375rem/1.2 Markt, system-ui, sans-serif; overflow-wrap: anywhere; hyphens: auto; }
 .karte span { color: var(--leise); font-size: 1.0625rem; white-space: nowrap; }
 .karte .i { width: 1.25rem; height: 1.25rem; color: var(--leise); }
-.platz { min-height: 76px; border-radius: 18px; background: var(--flaeche); opacity: .6; }
+.karte:focus-visible { outline-offset: -4px; }
+.platz { min-height: 76px; }
+
+/* Beim Öffnen einmal: erst zieht der Stift die Linien, dann kommt Tusche und Farbe dazu */
+@media (prefers-reduced-motion: no-preference) {
+    .malt .l { stroke-dasharray: 1; animation: strich .75s cubic-bezier(.6, 0, .3, 1) both; }
+    .malt .f { animation: farbe .4s .8s ease-out both; }
+    .malt .t { animation: da .3s .55s ease-out both; }
+    .malt .nb { animation: da .4s .8s ease-out both; }
+    .malt .z:nth-child(3n) .l { animation-delay: .1s; }
+    .malt .z:nth-child(3n + 1) .l { animation-delay: .2s; }
+    .malt .z:nth-child(even) .f { animation-delay: .95s; }
+}
+@keyframes strich { from { stroke-dashoffset: 1; opacity: 1; } 80% { opacity: 1; } to { stroke-dashoffset: 0; opacity: .3; } }
+@keyframes farbe { from { opacity: 0; transform: translate(60px, 50px); } }
+@keyframes da { from { opacity: 0; } }
 
 /* Liste */
-.losgehen { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 60px; margin-bottom: 18px; padding: 8px 16px; border-radius: 18px; background: var(--gruen-hell); font-weight: 500; font-size: 1.1875rem; }
+.losgehen { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 60px; margin-bottom: 18px; padding: 8px 16px; border-radius: var(--ecke); background: var(--gruen-hell); font-weight: 700; font-size: 1.1875rem; }
 .gruppe { margin-bottom: 16px; }
 .gruppe h2 { margin: 0 0 6px 6px; font: 700 1.0625rem/1.3 'Nunito Sans', system-ui, sans-serif; color: var(--leise); }
-.block { border-radius: 18px; background: var(--flaeche); overflow: hidden; }
+.block { border: 2px solid var(--rand); border-radius: var(--ecke); background: var(--flaeche); overflow: hidden; }
+.gruppe:nth-child(3n + 2) .block { border-radius: 26px 18px 28px 20px / 18px 27px 20px 26px; }
+.gruppe:nth-child(3n) .block { border-radius: 18px 24px 22px 26px / 26px 20px 27px 18px; }
 .zeile { display: flex; align-items: center; min-height: 60px; background: var(--flaeche); transition: background-color .4s; }
 .zeile + .zeile { box-shadow: inset 0 1px 0 var(--linie); }
 .zeile.neu { background: var(--neu); }
 .haken { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; min-height: 60px; padding: 8px 4px 8px 16px; text-align: left; }
 .haken:focus-visible, .aendern:focus-visible { outline-offset: -3px; }
-.kreis { flex: none; width: 30px; height: 30px; border: 2.5px solid var(--gruen); border-radius: 50%; display: grid; place-items: center; }
+.kreis { flex: none; width: 30px; height: 30px; border: 2.5px solid var(--gruen); border-radius: 52% 48% 55% 45% / 48% 54% 46% 52%; display: grid; place-items: center; }
 .kreis .i { width: 18px; height: 18px; stroke-width: 3.4; color: var(--auf-gruen); opacity: 0; }
 .name { flex: 1; min-width: 0; font-weight: 600; font-size: 1.1875rem; line-height: 1.25; overflow-wrap: anywhere; }
 .menge { color: var(--leise); font-size: 1.0625rem; white-space: nowrap; }
-.foto { flex: none; width: 48px; height: 48px; margin: 6px 0; border-radius: 10px; overflow: hidden; background: var(--grund); }
+.foto { flex: none; width: 48px; height: 48px; margin: 6px 0; border-radius: 10px; overflow: hidden; background: var(--feld); }
 .foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .aendern { flex: none; width: 48px; min-height: 60px; display: grid; place-items: center; color: var(--leise); }
 .aendern .i { width: 1.25rem; height: 1.25rem; }
@@ -79,7 +104,8 @@ button:active { transform: scale(.98); }
 .zeile.geht .kreis, .ab .kreis { background: var(--gruen); }
 .zeile.geht .kreis .i, .ab .kreis .i { opacity: 1; }
 @keyframes geht { 45% { opacity: 1; transform: none; } to { opacity: 0; transform: translateX(24px); } }
-.leer { margin: 48px 28px; text-align: center; color: var(--leise); font-size: 1.1875rem; }
+.leer { position: relative; margin: 40px 28px; text-align: center; color: var(--leise); font-size: 1.1875rem; }
+#leer::before { content: ''; display: block; width: 150px; height: 120px; margin: 0 auto 14px; background: url(bilder/leer.svg) center / contain no-repeat; }
 #erledigt { margin-top: 4px; }
 #erledigt .zeile { min-height: 48px; }
 #erledigt .name { font-size: 1rem; }
@@ -91,26 +117,26 @@ button:active { transform: scale(.98); }
 .ab .name { color: var(--leise); font-weight: 400; text-decoration: line-through; }
 
 #inhalt { padding-bottom: 92px; }
-.beenden { flex: none; margin-right: 8px; min-height: 44px; padding: 6px 16px; border-radius: 22px; background: var(--auf-gruen); color: var(--gruen); font: 500 1.0625rem/1.2 Rubik, system-ui, sans-serif; }
+.beenden { flex: none; margin-right: 8px; min-height: 44px; padding: 6px 16px; border-radius: 22px; background: var(--auf-gruen); color: var(--gruen); font: 700 1.0625rem/1.2 Markt, system-ui, sans-serif; }
 
 /* Einkauf läuft: die Abteilung, die als Nächstes kommt, steht groß oben */
 .einkauf .kopf { background: var(--gruen); color: var(--auf-gruen); padding-bottom: 12px; }
 .einkauf .titel p { color: inherit; }
-.einkauf .gruppe:first-child h2 { color: var(--tinte); font: 600 1.375rem/1.25 Rubik, system-ui, sans-serif; margin-top: 12px; }
+.einkauf .gruppe:first-child h2 { color: var(--tinte); font: 700 1.375rem/1.25 Markt, system-ui, sans-serif; margin-top: 12px; }
 .einkauf .zeile, .einkauf .haken { min-height: 66px; }
 .einkauf .gruppe:first-child .name { font-size: 1.3125rem; }
 .einkauf .aendern { display: none; }
 .einkauf .haken { padding-right: 16px; }
-.einkauf .kopf :focus-visible { outline-color: currentColor; }
+.einkauf .kopf :focus-visible { outline-color: #FFF; }
 .meldung :focus-visible, .sprechen :focus-visible, .scanner :focus-visible { outline-color: #FFF; }
 .einkauf .netz { margin-top: 8px; }
 .balken { flex: none; height: 6px; background: var(--gruen-hell); }
 .balken i { display: block; height: 100%; background: var(--orange); transform-origin: left; transition: transform .3s ease-out; }
 
 /* Eingabe unten */
-.leiste { background: var(--flaeche); border-radius: 26px 26px 0 0; padding: 12px 14px calc(var(--unten) + 12px); }
+.leiste { background: var(--flaeche) url(bilder/strich.svg) center top / calc(100% - 16px) 6px no-repeat; padding: 12px 14px calc(var(--unten) + 12px); }
 .eingabe { display: flex; align-items: center; gap: 10px; }
-.feld { flex: 1; min-width: 0; display: flex; align-items: center; min-height: 58px; border-radius: 29px; background: var(--grund); padding-left: 5px; }
+.feld { flex: 1; min-width: 0; display: flex; align-items: center; min-height: 58px; border-radius: 29px; background: var(--feld); box-shadow: inset 0 0 0 2px var(--leise); padding-left: 5px; }
 .feld .rund { color: var(--leise); }
 .feld input { flex: 1; min-width: 0; height: 58px; padding: 0 16px 0 4px; border: 0; background: none; font-size: 1.1875rem; outline: 0; }
 .feld:focus-within { box-shadow: 0 0 0 2.5px var(--gruen); }
@@ -125,14 +151,14 @@ input::placeholder { color: var(--leise); opacity: 1; }
 /* Sprechen */
 .sprechen { flex: none; display: flex; flex-direction: column; gap: 12px; padding: 18px 18px calc(var(--unten) + 14px); border-radius: 26px 26px 0 0; background: var(--nacht); color: var(--auf-nacht); }
 .hoeren { display: flex; align-items: center; gap: 14px; min-height: 40px; }
-.hoeren strong { font-weight: 500; font-size: 1.25rem; line-height: 1.25; }
+.hoeren strong { font-weight: 700; font-size: 1.25rem; line-height: 1.25; }
 .wellen { display: flex; align-items: center; gap: 5px; height: 40px; flex: none; }
 .wellen i { width: 6px; height: 38px; border-radius: 3px; background: var(--orange); transform: scaleY(.18); transition: transform .09s linear; }
 #sprechText { min-height: 1.4em; color: var(--auf-nacht-leise); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .marken { display: flex; flex-wrap: wrap; gap: 8px; max-height: min(38vh, 320px); overflow-y: auto; }
 .marken:empty { display: none; }
-.sprechen .marke { background: #FFE8D2; color: #1E2A4F; }
-.sprechen .marke.minus { background: #DDE3F5; }
+.sprechen .marke { background: #FFE8D2; color: #1C2B22; }
+.sprechen .marke.minus { background: #DCE7DD; }
 .sprechen .marke.da { background: transparent; color: var(--auf-nacht-leise); padding-inline: 8px; }
 .sprechen.fasst .marke { opacity: .55; pointer-events: none; }
 .sprechen.fasst .wellen i { animation: denkt 1s ease-in-out infinite alternate; }
@@ -140,20 +166,20 @@ input::placeholder { color: var(--leise); opacity: 1; }
 .sprechen.fasst .knopf { opacity: .5; }
 @keyframes denkt { from { transform: scaleY(.18); } to { transform: scaleY(.6); } }
 .sprechen .marke.frage { background: transparent; color: #FFFFFF; box-shadow: inset 0 0 0 2px #FFC53D; }
-.sprechen .knopf { background: #FFFFFF; color: #1E2A4F; }
+.sprechen .knopf { background: #FFFFFF; color: #1C2B22; }
 
 /* Fenster von unten */
-dialog { width: 100%; max-width: 640px; max-height: calc(var(--hoehe, 100dvh) * .9); margin: auto auto var(--tastatur, 0px); padding: 24px 20px calc(var(--unten) + 18px); border: 0; border-radius: 26px 26px 0 0; background: var(--flaeche); color: var(--tinte); overflow-y: auto; overscroll-behavior: contain; }
-dialog::backdrop { background: rgba(20, 27, 46, .5); }
+dialog { width: 100%; max-width: 640px; max-height: calc(var(--hoehe, 100dvh) * .9); margin: auto auto var(--tastatur, 0px); padding: 24px 20px calc(var(--unten) + 18px); border: 0; border-radius: 30px 22px 0 0 / 22px 32px 0 0; background: var(--flaeche); color: var(--tinte); overflow-y: auto; overscroll-behavior: contain; }
+dialog::backdrop { background: rgba(20, 32, 24, .5); }
 dialog[open] { animation: hoch .22s ease-out; }
 @keyframes hoch { from { transform: translateY(40px); opacity: 0; } }
-dialog h2 { font-size: 1.5rem; font-weight: 600; line-height: 1.2; margin-bottom: 14px; overflow-wrap: anywhere; }
+dialog h2 { font-size: 1.5rem; font-weight: 700; line-height: 1.2; margin-bottom: 14px; overflow-wrap: anywhere; }
 dialog h2:focus { outline: 0; }
 dialog p { margin-bottom: 14px; }
 dialog .leise { color: var(--leise); font-size: 1.0625rem; }
 dialog label { display: block; margin-bottom: 14px; font-size: 1.0625rem; color: var(--leise); }
-dialog input[type=text], dialog input[type=password], .anmeldung input { display: block; width: 100%; min-height: 56px; margin-top: 6px; padding: 8px 18px; border: 2px solid transparent; border-radius: 16px; background: var(--grund); color: var(--tinte); font-size: 1.1875rem; }
-dialog input:focus, .anmeldung input:focus { outline: 0; border-color: var(--gruen); }
+dialog input[type=text], dialog input[type=password], .anmeldung input { display: block; width: 100%; min-height: 56px; margin-top: 6px; padding: 8px 18px; border: 2px solid var(--tinte); border-radius: var(--ecke-klein); background: var(--flaeche); color: var(--tinte); font-size: 1.1875rem; }
+dialog input:focus, .anmeldung input:focus { outline: 0; border-color: var(--gruen); box-shadow: 0 0 0 2px var(--gruen); }
 .punkte button { display: block; width: 100%; min-height: 58px; padding: 8px 4px; text-align: left; font-size: 1.1875rem; }
 .punkte button + button { box-shadow: inset 0 1px 0 var(--linie); }
 .punkte .rot, .textrot { color: var(--rot); }
@@ -161,13 +187,13 @@ dialog input:focus, .anmeldung input:focus { outline: 0; border-color: var(--gru
 .paar { display: flex; gap: 10px; margin-top: 8px; }
 .paar .knopf { flex: 1; padding: 10px 12px; }
 .wahl { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 16px; }
-.wahl button { min-height: 46px; padding: 6px 16px; border-radius: 23px; background: var(--grund); font-weight: 600; font-size: 1.0625rem; }
+.wahl button { min-height: 46px; padding: 6px 16px; border-radius: 23px; background: var(--feld); font-weight: 600; font-size: 1.0625rem; }
 .wahl button[aria-pressed=true] { background: var(--tinte); color: var(--flaeche); }
 .mengenwahl { display: flex; align-items: center; gap: 8px; margin: 6px 0 14px; }
 .mengenwahl button { flex: none; width: 56px; height: 56px; border-radius: 50%; background: var(--gruen-hell); display: grid; place-items: center; }
 .mengenwahl input[type=text] { margin: 0; text-align: center; }
 .laeden { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
-.laeden button { min-height: 66px; padding: 8px 6px; border-radius: 16px; background: var(--grund); font: 500 1.0625rem/1.2 Rubik, system-ui, sans-serif; overflow-wrap: anywhere; }
+.laeden button { min-height: 66px; padding: 8px 6px; border-radius: var(--ecke-klein); background: var(--feld); font: 700 1.0625rem/1.2 Markt, system-ui, sans-serif; overflow-wrap: anywhere; }
 .laeden .wieder { grid-column: 1 / -1; background: var(--gruen); color: var(--auf-gruen); font-size: 1.1875rem; }
 .weg-liste { list-style: none; margin-bottom: 14px; }
 .weg-liste li { display: flex; align-items: center; min-height: 52px; }
@@ -179,10 +205,10 @@ dialog input:focus, .anmeldung input:focus { outline: 0; border-color: var(--gru
 .zurueckholen div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .zurueckholen small { display: block; color: var(--leise); font-size: 1rem; }
 .zurueckholen button { min-height: 44px; padding: 6px 14px; border-radius: 22px; background: var(--gruen-hell); font-weight: 600; font-size: 1rem; }
-.grossbild { width: 100%; max-height: 42dvh; object-fit: contain; border-radius: 14px; background: var(--grund); margin-bottom: 12px; display: block; }
-pre { white-space: pre-wrap; overflow-wrap: anywhere; font: .875rem/1.5 ui-monospace, monospace; background: var(--grund); padding: 12px; border-radius: 12px; margin-bottom: 14px; }
+.grossbild { width: 100%; max-height: 42dvh; object-fit: contain; border-radius: 14px; background: var(--feld); margin-bottom: 12px; display: block; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; font: .875rem/1.5 ui-monospace, monospace; background: var(--feld); padding: 12px; border-radius: 12px; margin-bottom: 14px; }
 
-.meldung { position: fixed; z-index: 20; left: 50%; bottom: calc(var(--tastatur, 0px) + var(--unten) + var(--meldung-unten, 104px)); transform: translateX(-50%); width: calc(100% - 28px); max-width: 600px; display: flex; align-items: center; gap: 6px; min-height: 56px; padding: 6px 8px 6px 18px; border-radius: 16px; background: #1E2A4F; color: #FFF; box-shadow: 0 8px 24px rgba(20, 27, 46, .3); }
+.meldung { position: fixed; z-index: 20; left: 50%; bottom: calc(var(--tastatur, 0px) + var(--unten) + var(--meldung-unten, 104px)); transform: translateX(-50%); width: calc(100% - 28px); max-width: 600px; display: flex; align-items: center; gap: 6px; min-height: 56px; padding: 6px 8px 6px 18px; border-radius: 16px; background: #1C2B22; color: #FFF; box-shadow: 0 8px 24px rgba(20, 32, 24, .3); }
 .meldung span { flex: 1; min-width: 0; padding: 6px 0; font-size: 1.0625rem; overflow-wrap: anywhere; }
 .meldung button { flex: none; min-height: 48px; padding: 0 12px; color: #FFC53D; font-weight: 700; }
 
@@ -191,23 +217,23 @@ dialog.scanner[open] { display: flex; flex-direction: column; justify-content: f
 .scanner video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .scanrahmen { position: absolute; left: 10%; right: 10%; top: 32%; height: 26%; border: 4px solid #FFF; border-radius: 20px; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .45); }
 .scanner p, .scanner .knopf { position: relative; text-align: center; }
-.scanner .knopf { background: #FFF; color: #1E2A4F; }
+.scanner .knopf { background: #FFF; color: #1C2B22; }
 
 .laden { position: fixed; inset: 0; z-index: 40; display: grid; place-content: center; justify-items: center; gap: 18px; background: var(--grund); }
 .laden img { width: 96px; border-radius: 22px; }
 
-.anmeldung { overflow: auto; height: auto; }
-.anmeldung main { max-width: 440px; margin: 0 auto; padding: calc(var(--oben) + 40px) 20px 40px; text-align: center; }
-.anmeldung img { border-radius: 20px; }
-.anmeldung h1 { font-size: 1.75rem; font-weight: 600; margin: 14px 0 22px; }
-.anmeldung form { display: grid; gap: 16px; text-align: left; margin-top: 18px; }
-.anmeldung label { color: var(--leise); font-size: 1.0625rem; }
-.anmeldung input { background: var(--flaeche); }
-.umschalter { display: flex; padding: 5px; border-radius: 26px; background: var(--flaeche); }
-.umschalter button { flex: 1; min-height: 46px; border-radius: 22px; font-weight: 600; }
-.umschalter .an { background: var(--gruen); color: var(--auf-gruen); }
-.fehler { margin-top: 16px; padding: 12px 16px; border-radius: 14px; background: var(--neu); text-align: left; }
+.anmeldung { overflow: hidden auto; height: 100%; }
+.anmeldung main { max-width: 440px; margin: 0 auto; padding: 0 20px calc(var(--unten) + 32px); text-align: center; }
+.oben { width: min(100vw, 440px, 46vh); aspect-ratio: 39 / 24; margin: 0 0 18px 50%; transform: translateX(-50%); }
+.anmeldung h1 { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin: 0 0 14px; font-size: clamp(1.75rem, 9vw, 2.375rem); font-weight: 700; line-height: 1.1; }
+.anmeldung h1 img { flex: none; margin-left: -12px; }
+.anmeldung form { display: grid; gap: 14px; text-align: left; margin-top: 18px; }
+.anmeldung label { color: var(--tinte); font-size: 1.0625rem; }
+.umschalter { display: flex; gap: 8px; }
+.umschalter button { flex: 1; min-width: 0; overflow-wrap: anywhere; min-height: 50px; padding-bottom: 8px; color: var(--leise); font: 700 1.1875rem/1.2 Markt, system-ui, sans-serif; background: url(bilder/strich-leise.svg) center bottom / 100% 6px no-repeat; }
+.umschalter .an { color: var(--tinte); background: url(bilder/strich-rot.svg) center bottom / 100% 10px no-repeat; }
+.fehler { margin-top: 16px; padding: 12px 16px; border-radius: var(--ecke-klein); background: var(--neu); text-align: left; }
 
-@media (hover: hover) { .karte:hover, .losgehen:hover, .marke:hover, .laeden button:hover { filter: brightness(.97); } }
-@media (max-width: 350px) { .laeden { grid-template-columns: repeat(2, minmax(0, 1fr)); } .rolle { padding-inline: 12px; } }
+@media (hover: hover) { .losgehen:hover, .knopf:hover, .marke:hover, .laeden button:hover { filter: brightness(.95); } .karte:hover b { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; } }
+@media (max-width: 350px) { .laeden { grid-template-columns: repeat(2, minmax(0, 1fr)); } #inhalt { padding-inline: 12px; } .kopf-start h1 { font-size: 2.125rem; } .karte b { font-size: 1.25rem; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } button:active { transform: none; } }

@@ -3,26 +3,25 @@
 <head>
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob: https://*.openfoodfacts.org https://*.openbeautyfacts.org https://*.openproductsfacts.org https://*.openpetfoodfacts.org; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://einkaufsliste-sprache.janis-rohde.workers.dev https://world.openfoodfacts.org https://world.openbeautyfacts.org https://world.openproductsfacts.org https://world.openpetfoodfacts.org; media-src 'self' blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<meta name="app-version" content="3.1.0">
+<meta name="app-version" content="3.2.0">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="referrer" content="no-referrer">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Einkaufsliste">
-<meta name="theme-color" content="#F1F6EC" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#141B2E" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#FFFFFF">
 <meta name="robots" content="noindex">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=3.1.0">
+<link rel="stylesheet" href="style.css?v=3.2.0">
 <title>Anmelden – Einkaufsliste</title>
 </head>
 <body class="anmeldung">
 <main>
-  <img src="apple-touch-icon.png" width="84" height="84" alt="">
-  <h1>Einkaufsliste</h1>
+  <div class="oben" data-bild="bilder/oben.svg?v=3.2.0" aria-hidden="true"></div>
+  <h1><img src="bilder/logo.svg?v=3.2.0" width="56" height="56" alt="">Einkaufsliste</h1>
   <div class="umschalter" role="group" aria-label="Anmelden oder neues Konto">
     <button id="loginTab" class="an" aria-pressed="true">Anmelden</button>
     <button id="registerTab" aria-pressed="false">Neues Konto</button>
@@ -40,6 +39,7 @@
     <button class="knopf haupt breit" id="registerBtn">Konto erstellen</button>
   </form>
 </main>
-<script type="module" src="auth.js?v=3.1.0"></script>
+<script type="module" src="zeichnung.js?v=3.2.0"></script>
+<script type="module" src="auth.js?v=3.2.0"></script>
 </body>
 </html>

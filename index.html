@@ -3,21 +3,20 @@
 <head>
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob: https://*.openfoodfacts.org https://*.openbeautyfacts.org https://*.openproductsfacts.org https://*.openpetfoodfacts.org; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://einkaufsliste-sprache.janis-rohde.workers.dev https://world.openfoodfacts.org https://world.openbeautyfacts.org https://world.openproductsfacts.org https://world.openpetfoodfacts.org; media-src 'self' blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<meta name="app-version" content="3.1.0">
+<meta name="app-version" content="3.2.0">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="referrer" content="no-referrer">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Einkaufsliste">
-<meta name="theme-color" content="#F1F6EC" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#141B2E" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#FFFFFF">
 <meta name="robots" content="noindex">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=3.1.0">
-<link rel="modulepreload" href="vendor/firebase.js?v=3.1.0">
+<link rel="stylesheet" href="style.css?v=3.2.0">
+<link rel="modulepreload" href="vendor/firebase.js?v=3.2.0">
 <title>Einkaufsliste</title>
 </head>
 <body>
@@ -25,6 +24,7 @@
 
 <!-- Alle Listen -->
 <section id="start" class="ansicht" aria-labelledby="startTitel">
+  <div class="haufen" data-bild="bilder/haufen.svg?v=3.2.0" aria-hidden="true"></div>
   <header class="kopf kopf-start">
     <h1 id="startTitel">Unsere Listen</h1>
     <button class="rund" id="startMehr" aria-label="Mehr"><svg class="i"><use href="#i-mehr"/></svg></button>
@@ -93,6 +93,7 @@
 <symbol id="i-runter" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
 </defs></svg>
 <noscript>Bitte JavaScript einschalten, dann ist deine Einkaufsliste da.</noscript>
-<script type="module" src="app.js?v=3.1.0"></script>
+<script type="module" src="zeichnung.js?v=3.2.0"></script>
+<script type="module" src="app.js?v=3.2.0"></script>
 </body>
 </html>

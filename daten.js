@@ -5,11 +5,11 @@ import {
     initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
     collection, doc, getDoc, getDocs, getDocFromServer, getDocsFromServer, waitForPendingWrites, terminate, setDoc, updateDoc, onSnapshot, query, where,
     serverTimestamp, enableNetwork, writeBatch, increment, deleteDoc
-} from './vendor/firebase.js?v=3.1.0';
-import { photoKey } from './photo-key.js?v=3.1.0';
-import { merkSchluessel } from './abteilungen.js?v=3.1.0';
+} from './vendor/firebase.js?v=3.2.0';
+import { photoKey } from './photo-key.js?v=3.2.0';
+import { merkSchluessel } from './abteilungen.js?v=3.2.0';
 
-export const VERSION = '3.1.0';
+export const VERSION = '3.2.0';
 export const PRODUKT_TAGE = 7;
 export const LISTEN_TAGE = 30;
 

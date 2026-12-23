@@ -1,7 +1,7 @@
 import {
     initializeApp, initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, signInAnonymously,
     getFirestore, collection, doc, getDoc, getDocs, setDoc, serverTimestamp, query, where, writeBatch
-} from './vendor/firebase.js?v=3.1.0';
+} from './vendor/firebase.js?v=3.2.0';
 
 const firebaseConfig = {
     apiKey: "AIzaSyDN17KahTrjPxIM2BfBSSJxou5y6U6PZHY",

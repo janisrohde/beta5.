@@ -1,7 +1,7 @@
 // Versteht getippte und gesprochene Einkaufssätze ohne KI. Läuft in der App und im Sprach-Server.
 // Ergebnis: { actions: [{type: add|remove|update_qty, name, qty, id?}], einfach }
 // einfach = true: Der Satz war eindeutig, die KI wird dafür nicht gebraucht.
-import { erkenneAbteilung, falten, stamm } from './abteilungen.js?v=3.1.0';
+import { erkenneAbteilung, falten, stamm } from './abteilungen.js?v=3.2.0';
 
 const ZAHLEN = {
     ein: 1, eine: 1, einen: 1, einem: 1, einer: 1, eins: 1, zwei: 2, zwo: 2, drei: 3, vier: 4, fünf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9,
