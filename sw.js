@@ -3,19 +3,16 @@
 // - CSS/JS/Bilder: versioniert (?v=…) aus dem Cache
 // - Firestore, Google-Fonts usw. werden nie abgefangen
 // - Updates: die Seite prüft version.json und lädt sich selbst neu (wie Streak-App)
-const VERSION = '2.0.5';
-const CACHE_NAME = 'einkaufsliste-v8-' + VERSION;
+const VERSION = '3.0.0';
+const CACHE_NAME = 'einkaufsliste-v9-' + VERSION;
 const CORE = [
     './',
     'index.html',
     'shopping-list.html',
     'auth.html',
-    `style.css?v=${VERSION}`,
-    `script.js?v=${VERSION}`,
-    `voice.js?v=${VERSION}`,
-    `voice-parser.js?v=${VERSION}`,
-    `photo-key.js?v=${VERSION}`,
-    `auth.js?v=${VERSION}`,
+    ...['style.css', 'app.js', 'daten.js', 'sprache.js', 'verstehen.js', 'abteilungen.js', 'photo-key.js', 'auth.js', 'weiter.js', 'aufnahme-worklet.js', 'vendor/firebase.js', 'vendor/zxing.js'].map(f => `${f}?v=${VERSION}`),
+    'schrift/rubik.woff2',
+    'schrift/nunito.woff2',
     'manifest.json',
     'apple-touch-icon.png',
     'icon-192.png',
@@ -34,7 +31,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
     event.waitUntil(
         caches.keys()
-            .then((names) => Promise.all(names.filter(n => n !== CACHE_NAME).map(n => caches.delete(n))))
+            .then((names) => Promise.all(names.filter(n => n.startsWith('einkaufsliste-') && n !== CACHE_NAME).map(n => caches.delete(n))))
             .then(() => self.clients.claim())
     );
 });

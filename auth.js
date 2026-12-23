@@ -1,15 +1,7 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/13.1.0/firebase-app.js";
 import {
-    getFirestore,
-    collection,
-    doc,
-    getDoc,
-    getDocs,
-    setDoc,
-    serverTimestamp,
-    query,
-    where
-} from "https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js";
+    initializeApp, initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, signInAnonymously,
+    getFirestore, collection, doc, getDoc, getDocs, setDoc, serverTimestamp, query, where, writeBatch
+} from './vendor/firebase.js?v=3.0.0';
 
 const firebaseConfig = {
     apiKey: "AIzaSyDN17KahTrjPxIM2BfBSSJxou5y6U6PZHY",
@@ -24,20 +16,18 @@ const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 
 // Bereits angemeldete Nutzer direkt weiterleiten
-const _session = JSON.parse(localStorage.getItem('auth_session') || 'null');
-if (_session && _session.familyId) {
-    window.location.href = 'index.html';
+let _session = null;
+try { _session = JSON.parse(localStorage.getItem('auth_session') || 'null'); } catch (e) { /* unlesbar: neu anmelden */ }
+if (_session && _session.familyId && !(_session.expiresAt && Date.now() > _session.expiresAt)) {
+    window.location.replace('index.html');
 }
 
 // Gast-Anmeldung bei Firebase (für die sicheren Regeln). Ist sie in Firebase nicht
 // eingeschaltet, geht der Login wie bisher weiter.
+const auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] });
 async function signInGuest() {
-    const { getAuth, signInAnonymously, onAuthStateChanged } = await import("https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js");
-    const auth = getAuth(app);
-    const existing = await new Promise((resolve) => {
-        const unsub = onAuthStateChanged(auth, (u) => { unsub(); resolve(u); });
-    });
-    return existing || (await signInAnonymously(auth)).user;
+    await auth.authStateReady();
+    return auth.currentUser || (await signInAnonymously(auth)).user;
 }
 
 // Gerät als Mitglied der Familie eintragen; die Regeln prüfen den Passwort-Hash
@@ -55,6 +45,8 @@ async function findAccount(username, hash) {
     const name = username.toLowerCase();
     try {
         const snap = await getDocs(query(collection(db, 'users'), where('username', '==', name)));
+        // Ohne Netz liefert Firestore eine leere Antwort statt eines Fehlers
+        if (snap.metadata.fromCache) throw new Error('offline');
         if (snap.empty) return { status: 'unknown' };
         const data = snap.docs[0].data();
         if (data.passwordHash !== hash) return { status: 'wrong' };
@@ -116,13 +108,13 @@ function clearRateLimit(username) {
 function showError(msg) {
     const el = document.getElementById('authError');
     el.textContent = msg;
-    el.style.display = 'block';
+    el.hidden = false;
 }
 
 function hideError() {
     const el = document.getElementById('authError');
     el.textContent = '';
-    el.style.display = 'none';
+    el.hidden = true;
 }
 
 function setBtn(id, text, disabled) {
@@ -132,22 +124,19 @@ function setBtn(id, text, disabled) {
     btn.style.opacity = disabled ? '0.6' : '1';
 }
 
-// ===== TAB-UMSCHALTEN =====
-document.getElementById('loginTab').addEventListener('click', () => {
-    document.getElementById('loginForm').style.display = 'block';
-    document.getElementById('registerForm').style.display = 'none';
-    document.getElementById('loginTab').classList.add('active');
-    document.getElementById('registerTab').classList.remove('active');
+// ===== UMSCHALTEN =====
+function zeige(neu) {
+    document.getElementById('loginForm').hidden = neu;
+    document.getElementById('registerForm').hidden = !neu;
+    for (const [id, an] of [['loginTab', !neu], ['registerTab', neu]]) {
+        const b = document.getElementById(id);
+        b.classList.toggle('an', an);
+        b.setAttribute('aria-pressed', String(an));
+    }
     hideError();
-});
-
-document.getElementById('registerTab').addEventListener('click', () => {
-    document.getElementById('loginForm').style.display = 'none';
-    document.getElementById('registerForm').style.display = 'block';
-    document.getElementById('loginTab').classList.remove('active');
-    document.getElementById('registerTab').classList.add('active');
-    hideError();
-});
+}
+document.getElementById('loginTab').addEventListener('click', () => zeige(false));
+document.getElementById('registerTab').addEventListener('click', () => zeige(true));
 
 // ===== ANMELDUNG =====
 async function doLogin() {
@@ -188,7 +177,7 @@ async function doLogin() {
             expiresAt: Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000
         }));
 
-        window.location.href = 'index.html';
+        window.location.replace('index.html');
     } catch (e) {
         showError('Anmeldung fehlgeschlagen. Bitte Internetverbindung prüfen.');
         setBtn('loginBtn', 'Anmelden', false);
@@ -208,7 +197,7 @@ async function doRegister() {
         return;
     }
     if (!password) { showError('Bitte Passwort festlegen.'); return; }
-    if (password.length < 6) { showError('Passwort muss mindestens 6 Zeichen lang sein.'); return; }
+    if (password.length < 8) { showError('Passwort muss mindestens 8 Zeichen lang sein.'); return; }
     if (password !== passwordConfirm) { showError('Die Passwörter stimmen nicht überein.'); return; }
 
     hideError();
@@ -218,7 +207,8 @@ async function doRegister() {
         // Benutzername auf Verfügbarkeit prüfen
         const taken = (await getDoc(doc(db, 'usernames', username.toLowerCase()))).exists()
             || await getDocs(query(collection(db, 'users'), where('username', '==', username.toLowerCase())))
-                .then(s => !s.empty).catch(() => false);
+                .then(s => { if (s.metadata.fromCache) throw new Error('offline'); return !s.empty; })
+                .catch(e => { if (e.code === 'permission-denied') return false; throw e; });
         if (taken) {
             showError('Dieser Benutzername ist bereits vergeben.');
             setBtn('registerBtn', 'Konto erstellen', false);
@@ -229,16 +219,23 @@ async function doRegister() {
         const uid = crypto.randomUUID();
 
         try { await signInGuest(); } catch (e) { /* Gast-Anmeldung noch nicht eingeschaltet */ }
-        await setDoc(doc(db, 'users', uid), {
+        const konto = {
             username: username.toLowerCase(),
             displayName: username,
             passwordHash: hash,
             familyId: uid,
             createdAt: new Date().toISOString()
-        });
-        // Benutzernamen-Verzeichnis (für spätere sichere Regeln) – darf nie die Registrierung verhindern
-        setDoc(doc(db, 'usernames', username.toLowerCase()), { userId: uid, familyId: uid }).catch(() => {});
-        joinFamily(uid, uid, username.toLowerCase(), hash).catch(() => {});
+        };
+        try {
+            // Konto und Verzeichnis gehören zusammen, sonst klappt die spätere Anmeldung nicht
+            const stapel = writeBatch(db);
+            stapel.set(doc(db, 'users', uid), konto);
+            stapel.set(doc(db, 'usernames', username.toLowerCase()), { userId: uid, familyId: uid });
+            await stapel.commit();
+        } catch (e) {
+            await setDoc(doc(db, 'users', uid), konto);
+        }
+        await Promise.race([joinFamily(uid, uid, username.toLowerCase(), hash).catch(() => {}), new Promise(r => setTimeout(r, 4000))]);
 
         const SESSION_DAYS = 30;
         localStorage.setItem('auth_session', JSON.stringify({
@@ -250,29 +247,13 @@ async function doRegister() {
             expiresAt: Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000
         }));
 
-        window.location.href = 'index.html';
+        window.location.replace('index.html');
     } catch (e) {
         showError('Registrierung fehlgeschlagen. Bitte Internetverbindung prüfen.');
         setBtn('registerBtn', 'Konto erstellen', false);
     }
 }
 
-// ===== EVENT LISTENER =====
-document.getElementById('loginBtn').addEventListener('click', doLogin);
-document.getElementById('registerBtn').addEventListener('click', doRegister);
-
-document.getElementById('loginUsername').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') document.getElementById('loginPassword').focus();
-});
-document.getElementById('loginPassword').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') doLogin();
-});
-document.getElementById('registerUsername').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') document.getElementById('registerPassword').focus();
-});
-document.getElementById('registerPassword').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') document.getElementById('registerPasswordConfirm').focus();
-});
-document.getElementById('registerPasswordConfirm').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') doRegister();
-});
+// ===== ABSENDEN =====
+document.getElementById('loginForm').addEventListener('submit', e => { e.preventDefault(); doLogin(); });
+document.getElementById('registerForm').addEventListener('submit', e => { e.preventDefault(); doRegister(); });

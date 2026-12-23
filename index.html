@@ -1,276 +1,98 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
-    <meta charset="UTF-8">
-    <meta name="app-version" content="2.0.5">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <meta name="theme-color" content="#ffffff">
-    <title>Einkaufsliste</title>
-    <link rel="manifest" href="manifest.json">
-    <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
-    <link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
-    <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-    <link rel="stylesheet" href="style.css?v=2.0.5">
-    <style>
-        #splash-screen {
-            position: fixed;
-            inset: 0;
-            background: #F2F2F7;
-            z-index: 9999;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            gap: 24px;
-            cursor: pointer;
-        }
-
-        #splash-card {
-            width: 136px;
-            height: 136px;
-            border-radius: 30px;
-            overflow: hidden;
-            box-shadow:
-                0 2px 6px rgba(0, 0, 0, 0.06),
-                0 10px 28px rgba(0, 0, 0, 0.13),
-                0 24px 60px rgba(0, 0, 0, 0.14);
-            animation: cardIn 0.62s cubic-bezier(0.34, 1.56, 0.64, 1) both;
-            will-change: transform, opacity;
-        }
-        #splash-card img {
-            width: 100%;
-            height: 100%;
-            display: block;
-            -webkit-user-drag: none;
-            user-select: none;
-        }
-
-        @keyframes cardIn {
-            from {
-                transform: scale(0.15);
-                opacity: 0;
-            }
-            to {
-                transform: scale(1);
-                opacity: 1;
-            }
-        }
-
-        #splash-title {
-            font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif;
-            font-size: 23px;
-            font-weight: 700;
-            color: #1C1C1E;
-            letter-spacing: -0.4px;
-            margin: 0;
-            opacity: 0;
-            animation: titleIn 0.4s ease 0.46s both;
-        }
-        @keyframes titleIn {
-            from { transform: translateY(7px); opacity: 0; }
-            to   { transform: translateY(0);   opacity: 1; }
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-            #splash-card  { animation: none; opacity: 1; transform: none; }
-            #splash-title { animation: none; opacity: 1; }
-        }
-    </style>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob: https://*.openfoodfacts.org https://*.openbeautyfacts.org https://*.openproductsfacts.org https://*.openpetfoodfacts.org; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://einkaufsliste-sprache.janis-rohde.workers.dev https://world.openfoodfacts.org https://world.openbeautyfacts.org https://world.openproductsfacts.org https://world.openpetfoodfacts.org; media-src 'self' blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="app-version" content="3.0.0">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Einkaufsliste">
+<meta name="theme-color" content="#F1F6EC" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141B2E" media="(prefers-color-scheme: dark)">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="stylesheet" href="style.css?v=3.0.0">
+<link rel="modulepreload" href="vendor/firebase.js?v=3.0.0">
+<title>Einkaufsliste</title>
 </head>
 <body>
+<div id="app" class="app">
 
-    <!-- ═══════════════ SPLASH SCREEN ═══════════════ -->
-    <div id="splash-screen">
-        <div id="splash-card">
-            <img src="apple-touch-icon.png" alt="">
-        </div>
-        <p id="splash-title">Einkaufsliste</p>
-    </div>
-    <script>
-        (function () {
-            var s  = document.getElementById('splash-screen');
-            var card  = document.getElementById('splash-card');
-            var title = document.getElementById('splash-title');
-            if (!s) return;
-            if (sessionStorage.getItem('splashDone')) { s.style.display = 'none'; return; }
+<!-- Alle Listen -->
+<section id="start" class="ansicht" aria-labelledby="startTitel">
+  <header class="kopf kopf-start">
+    <h1 id="startTitel">Unsere Listen</h1>
+    <button class="rund" id="startMehr" aria-label="Mehr"><svg class="i"><use href="#i-mehr"/></svg></button>
+  </header>
+  <p class="netz" hidden></p>
+  <main class="rolle" id="listen"></main>
+  <footer class="fuss"><button class="knopf haupt breit" id="neueListe">Neue Liste</button></footer>
+</section>
 
-            function dismiss() {
-                /* iOS-style launch: icon zooms forward + fades, screen fades out */
-                card.style.transition  = 'transform 0.38s cubic-bezier(0.4,0,1,1), opacity 0.36s ease';
-                card.style.transform   = 'scale(1.18)';
-                card.style.opacity     = '0';
+<!-- Eine Liste -->
+<section id="liste" class="ansicht" aria-labelledby="listeTitel" hidden>
+  <header class="kopf">
+    <button class="rund" id="zurueck" aria-label="Zurück zu allen Listen"><svg class="i"><use href="#i-zurueck"/></svg></button>
+    <div class="titel"><h1 id="listeTitel"></h1><p id="stand" aria-live="polite"></p></div>
+    <button class="beenden" id="beenden" hidden>Beenden</button>
+    <button class="rund" id="listeMehr" aria-label="Menü der Liste"><svg class="i"><use href="#i-mehr"/></svg></button>
+  </header>
+  <p class="netz" hidden></p>
+  <main class="rolle" id="inhalt">
+    <button class="losgehen" id="losgehen"><svg class="i"><use href="#i-wagen"/></svg><span id="losText">Einkauf starten</span></button>
+    <div id="gruppen"></div>
+    <p class="leer" id="leer" hidden></p>
+    <details id="erledigt" hidden><summary><span id="erledigtText"></span></summary><div id="erledigtListe" class="block"></div></details>
+  </main>
+  <footer class="fuss leiste" id="leiste">
+    <div id="vorschlaege" class="vorschlaege" hidden></div>
+    <form id="eingabe" class="eingabe">
+      <div class="feld">
+        <button type="button" class="rund" id="kamera" aria-label="Barcode oder Foto"><svg class="i"><use href="#i-kamera"/></svg></button>
+        <input id="text" type="text" aria-label="Produkt eintippen" placeholder="Was fehlt?" autocomplete="off" autocapitalize="sentences" enterkeyhint="done" maxlength="300">
+      </div>
+      <button type="button" class="mikro" id="mikro" aria-label="Sprechen"><svg class="i"><use href="#i-mikro"/></svg></button>
+      <button type="submit" class="mikro" id="plus" aria-label="Hinzufügen" hidden><svg class="i"><use href="#i-plus"/></svg></button>
+    </form>
+  </footer>
+  <section class="sprechen" id="sprechen" aria-label="Spracheingabe" hidden>
+    <div class="hoeren"><div class="wellen" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><strong id="sprechStatus" role="status">Ich höre zu</strong></div>
+    <p id="sprechText" aria-live="polite"></p>
+    <div id="sprechNeu" class="marken"></div>
+    <button class="knopf breit" id="sprechFertig">Fertig</button>
+  </section>
+</section>
+</div>
 
-                title.style.transition = 'opacity 0.26s ease';
-                title.style.opacity    = '0';
+<div id="meldung" class="meldung" role="status" hidden><span></span><button type="button"></button></div>
+<dialog id="scanner" class="scanner" aria-label="Barcode scannen">
+  <video id="scanBild" autoplay muted playsinline></video>
+  <div class="scanrahmen" aria-hidden="true"></div>
+  <p id="scanText">Halte den Barcode in den Rahmen</p>
+  <button class="knopf breit" id="scanEnde">Abbrechen</button>
+</dialog>
+<input type="file" id="datei" accept="image/*" hidden>
 
-                s.style.transition     = 'opacity 0.38s ease 0.07s';
-                s.style.opacity        = '0';
-
-                setTimeout(function () {
-                    s.style.display = 'none';
-                    sessionStorage.setItem('splashDone', '1');
-                }, 480);
-            }
-
-            s.addEventListener('click', dismiss);
-            setTimeout(dismiss, 1500);
-        })();
-    </script>
-    <!-- ═══════════════ END SPLASH ═══════════════════ -->
-
-    <div class="app-container">
-        <div class="header-actions">
-            <button class="logout-btn" id="shareAccountBtn">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <circle cx="18" cy="5" r="3"></circle>
-                    <circle cx="6" cy="12" r="3"></circle>
-                    <circle cx="18" cy="19" r="3"></circle>
-                    <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
-                    <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
-                </svg>
-                Teilen
-            </button>
-            <button class="logout-btn" id="homeMoreBtn" aria-label="Mehr: Papierkorb, Sicherung, Abmelden">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
-                Mehr
-            </button>
-        </div>
-        <header class="app-header">
-            <div class="header-icon">
-                <div class="header-app-icon">
-                    <img src="apple-touch-icon.png" alt="">
-                </div>
-            </div>
-            <h1>Einkaufsliste</h1>
-            <p class="subtitle">Organisiere deine Einkäufe einfach und schnell</p>
-        </header>
-
-        <main class="main-content">
-            <div class="action-buttons">
-                <button class="btn btn-primary" id="newListBtn">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <line x1="12" y1="5" x2="12" y2="19"></line>
-                        <line x1="5" y1="12" x2="19" y2="12"></line>
-                    </svg>
-                    Neue Liste erstellen
-                </button>
-            </div>
-
-            <div class="recent-lists" id="recentLists">
-                <h2>Meine Listen</h2>
-                <p class="sync-hint" id="homeStatus">Offline – gespeicherter Stand, wird synchronisiert …</p>
-                <div class="lists-container" id="listsContainer"></div>
-            </div>
-        </main>
-    </div>
-
-    <div class="modal-overlay" id="newListModal">
-        <div class="modal">
-            <div class="modal-header">
-                <h2>Neue Einkaufsliste erstellen</h2>
-            </div>
-            <div class="modal-body">
-                <div class="input-group">
-                    <label for="listNameInput">Name der Liste</label>
-                    <input type="text" id="listNameInput" placeholder="z.B. Wocheneinkauf" autocomplete="off">
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button class="btn btn-cancel" id="cancelNewList">Abbrechen</button>
-                <button class="btn btn-confirm" id="confirmNewList">Erstellen</button>
-            </div>
-        </div>
-    </div>
-
-    <div class="modal-overlay" id="shareAccountModal">
-        <div class="modal">
-            <div class="modal-header">
-                <h2>Konto teilen</h2>
-            </div>
-            <div class="modal-body">
-                <p style="color:var(--text-secondary);font-size:14px;margin-bottom:16px;text-align:center;line-height:1.5;">
-                    Deine Familie bekommt eine Nachricht mit Benutzername, Passwort und dem Link zur App – und kann sich sofort anmelden.
-                </p>
-
-                <!-- Vorschau der Nachricht -->
-                <div class="share-preview-box">
-                    <p class="share-preview-label">Was gesendet wird:</p>
-                    <p class="share-preview-text" id="sharePreviewText"></p>
-                </div>
-
-                <!-- Passwort eingeben -->
-                <div class="input-group" style="margin-top:14px;">
-                    <label for="sharePasswordInput">Dein Passwort (zum Teilen)</label>
-                    <input type="password" id="sharePasswordInput" placeholder="Passwort eingeben…" autocomplete="current-password">
-                </div>
-                <p id="sharePasswordError" style="color:var(--danger);font-size:13px;margin-top:6px;display:none;">Bitte Passwort eingeben.</p>
-            </div>
-            <div class="modal-footer">
-                <button class="btn btn-cancel" id="closeShareAccount">Abbrechen</button>
-                <button class="btn btn-primary" id="doShareAccount">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="18" cy="5" r="3"></circle>
-                        <circle cx="6" cy="12" r="3"></circle>
-                        <circle cx="18" cy="19" r="3"></circle>
-                        <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
-                        <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
-                    </svg>
-                    Teilen
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Menü einer Liste (⋯ auf der Karte) -->
-    <div class="modal-overlay" id="listMenuModal">
-        <div class="modal action-sheet" role="dialog" aria-modal="true" aria-labelledby="listMenuTitle">
-            <p class="action-sheet-title" id="listMenuTitle">Liste</p>
-            <button class="action-sheet-item" id="listMenuOpen">Öffnen</button>
-            <button class="action-sheet-item" id="listMenuRename">Umbenennen</button>
-            <button class="action-sheet-item danger" id="listMenuDelete">Liste löschen …</button>
-            <button class="action-sheet-cancel" id="listMenuCancel">Abbrechen</button>
-        </div>
-    </div>
-
-    <div class="modal-overlay" id="homeRenameModal">
-        <div class="modal">
-            <div class="modal-header"><h2>Liste umbenennen</h2></div>
-            <div class="modal-body">
-                <div class="input-group">
-                    <label for="homeRenameInput">Neuer Name</label>
-                    <input type="text" id="homeRenameInput" autocomplete="off">
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button class="btn btn-cancel" id="homeRenameCancel">Abbrechen</button>
-                <button class="btn btn-confirm" id="homeRenameConfirm">Speichern</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Mehr-Menü -->
-    <div class="modal-overlay" id="homeMenuModal">
-        <div class="modal action-sheet" role="dialog" aria-modal="true" aria-label="Mehr">
-            <button class="action-sheet-item" id="homeMenuTrash">🗑️ Papierkorb (gelöschte Listen)</button>
-            <button class="action-sheet-item" id="homeMenuBackup">💾 Sicherung herunterladen</button>
-            <button class="action-sheet-item" id="homeMenuImport">📂 Sicherung einspielen</button>
-            <button class="action-sheet-item danger" id="homeMenuLogout">Abmelden</button>
-            <button class="action-sheet-cancel" id="homeMenuCancel">Abbrechen</button>
-        </div>
-    </div>
-
-    <div class="modal-overlay" id="listTrashModal">
-        <div class="modal">
-            <div class="modal-header"><h2>Papierkorb</h2></div>
-            <div class="modal-body" id="listTrashBody"></div>
-            <div class="modal-footer">
-                <button class="btn btn-confirm" id="closeListTrash">Schließen</button>
-            </div>
-        </div>
-    </div>
-
-    <script type="module" src="script.js?v=2.0.5"></script>
+<svg width="0" height="0" aria-hidden="true" class="weg"><defs>
+<symbol id="i-mehr" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></g></symbol>
+<symbol id="i-zurueck" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></symbol>
+<symbol id="i-vor" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></symbol>
+<symbol id="i-haken" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></symbol>
+<symbol id="i-stift" viewBox="0 0 24 24"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+<symbol id="i-mikro" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-kreuz" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="i-kamera" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></symbol>
+<symbol id="i-wagen" viewBox="0 0 24 24"><circle cx="9" cy="20.5" r="1.3"/><circle cx="18" cy="20.5" r="1.3"/><path d="M2 3h3l2.7 12.4a2 2 0 0 0 2 1.6h7.9a2 2 0 0 0 2-1.6L21.5 7H6"/></symbol>
+<symbol id="i-hoch" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol>
+<symbol id="i-runter" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+</defs></svg>
+<noscript>Bitte JavaScript einschalten, dann ist deine Einkaufsliste da.</noscript>
+<script type="module" src="app.js?v=3.0.0"></script>
 </body>
 </html>
