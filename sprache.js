@@ -247,6 +247,8 @@ const gleich = (a, b) => { const x = findeAufListe(a, [{ name: b }]); return !!x
 function geordnet(g, r) {
     const items = [], unklar = [];
     for (const i of r.items) {
+        if (typeof i?.name !== 'string' || !i.name.trim()) continue;
+        if (i.qty === 'null') i.qty = null;
         if (g.weg.some(w => gleich(w, i.name)) && !g.ja.some(j => gleich(j.name, i.name))) continue;
         (i.sure || g.ja.some(j => gleich(j.name, i.name)) ? items : unklar).push(i);
     }
