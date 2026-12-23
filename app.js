@@ -512,6 +512,8 @@ function los() {
             const offen = s.an || s.startet;
             const wechsel = offen === $('sprechen').hidden;
             if (wechsel && offen) { $('meldung').hidden = true; $('text').blur(); }
+            if (wechsel) wachBleiben(offen || !!einkauf);
+            if (wechsel && !offen) uebernimmFragen();
             $('sprechen').hidden = !offen; $('leiste').hidden = offen;
             if (wechsel && listId) (offen ? $('sprechFertig') : $('mikro')).focus({ preventScroll: true });
             $('sprechStatus').textContent = s.startet ? 'Mikrofon startet …'
@@ -521,7 +523,7 @@ function los() {
             if (!offen) wellen.forEach(w => { w.style.transform = ''; });
             if (!offen && !s.wartend) { setTimeout(() => { if (!S.laeuft()) { frisch.clear(); zeichneListe(); } }, 1500); }
         },
-        beiErgebnis: ({ ziel, text, aktionen, unsicher }) => {
+        beiErgebnis: ({ ziel, text, aktionen, unsicher, fragen = [] }) => {
             const hier = ziel === listId;
             if (text && hier) $('sprechText').textContent = `„${text}“`;
             if (hier && !aktionen.length && istRuecknahme(text)) {
@@ -529,14 +531,20 @@ function los() {
                 if (letzte) { gesprochen = gesprochen.filter(x => x !== letzte); letzte.undo(); $('sprechText').textContent = `Zurückgenommen: ${letzte.text}`; zeichneNeu(); return; }
             }
             const weg_ = aktionen.filter(a => a.type === 'remove');
+            const vorher = gesprochen.length;
+            let getan = 0;
             for (const a of aktionen) {
-                if (unsicher && a.type === 'add' && hier && S.laeuft()) { gesprochen.push({ text: a.name + (a.qty ? ' ' + a.qty : '') + '?', frage: () => wende(a, ziel) }); continue; }
-                if (a.type === 'remove' && (unsicher || weg_.length > 3)) { const p = findeAufListe(a.name, D.offene(ziel)); if (p && hier) gesprochen.push({ text: `${p.name} entfernen?`, frage: () => wende(a, ziel) }); continue; }
-                wende(a, ziel);
+                if (unsicher && a.type === 'add' && hier) { gesprochen.push({ text: a.name + (a.qty ? ' ' + a.qty : '') + '?', frage: () => wende(a, ziel) }); continue; }
+                if (a.type === 'remove' && (unsicher || weg_.length > 3)) { const p = findeAufListe(a.name, D.offene(ziel)); if (p && hier) gesprochen.push({ text: `${p.name} entfernen?`, minus: true, frage: () => wende(a, ziel) }); continue; }
+                wende(a, ziel); getan++;
             }
+            for (const a of fragen) if (!hier) { wende(a, ziel); getan++; } else gesprochen.push({ text: a.name + (a.qty ? ' ' + a.qty : '') + '?', frage: () => wende(a, ziel) });
             if (!aktionen.length && text && hier) $('sprechText').textContent = `„${text}“ – kein Produkt erkannt`;
             zeichneNeu();
-            if (!S.laeuft() && aktionen.length) meldung(`${zahlwort(aktionen.length, 'Änderung', 'Änderungen')} per Sprache eingetragen${hier ? '' : ` in „${D.listen.find(l => l.id === ziel)?.name || 'Liste'}“`}`, null, 4000);
+            if (S.laeuft()) return;
+            // Antwort kam erst nach „Fertig“: Fragen gleich beantworten, nichts still verwerfen
+            if (hier && gesprochen.slice(vorher).some(x => x.frage)) uebernimmFragen();
+            else if (getan) meldung(`${zahlwort(getan, 'Änderung', 'Änderungen')} per Sprache eingetragen${hier ? '' : ` in „${D.listen.find(l => l.id === ziel)?.name || 'Liste'}“`}`, null, 4000);
         }
     });
     function wende(a, id = listId) {
@@ -554,6 +562,19 @@ function los() {
         if (r.art === 'neu') { frisch.add(r.id); gesprochen.push({ text: r.name + (r.qty ? ' ' + r.qty : ''), undo: () => D.entferne(id, [r.id], 'entfernt') }); zeigeProdukt(r.id); }
         else if (r.art === 'menge') { frisch.add(r.id); gesprochen.push({ text: `${r.name}: ${r.qty}`, undo: () => D.aendereProdukt(id, r.id, { qty: r.vorher }) }); zeigeProdukt(r.id); }
         else gesprochen.push({ text: `${r.name} steht schon da`, da: true });
+    }
+    // Nach „Fertig“: Gesagtes kommt auf die Liste (rückgängig möglich), unsicheres Entfernen passiert nie von allein
+    function uebernimmFragen() {
+        const offen = gesprochen.filter(x => x.frage);
+        if (!offen.length) return;
+        gesprochen = gesprochen.filter(x => !x.frage);
+        const ab = gesprochen.length, neu = offen.filter(x => !x.minus), bleibt = offen.filter(x => x.minus);
+        neu.forEach(x => x.frage());
+        const zurueck = gesprochen.slice(ab).filter(x => x.undo);
+        const teile = [];
+        if (neu.length) teile.push(`Nicht sicher verstanden, aber eingetragen: ${neu.map(x => x.text.replace(/\?$/, '')).join(', ')}.`);
+        if (bleibt.length) teile.push(`Noch auf der Liste: ${bleibt.map(x => x.text.replace(/ entfernen\?$/, '')).join(', ')}.`);
+        setTimeout(() => meldung(teile.join(' '), zurueck.length ? () => zurueck.forEach(x => x.undo()) : null, 10000), 60);
     }
     let zuletztGezeigt = '';
     function zeichneNeu() {

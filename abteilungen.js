@@ -76,6 +76,12 @@ for (const [abt, liste] of Object.entries(WOERTER)) {
     }
 }
 ENDUNGEN.sort((a, b) => b[0].length - a[0].length);
+/** Kennt die App genau dieses Wort (auch in Mehrzahl oder als Beiwort)? */
+export function kenntWort(w) {
+    const f = falten(w).replace(/-/g, '');
+    return EXAKT.has(f) || STAMM.has(stamm(f)) || NEBENWOERTER.has(f);
+}
+
 const OBST_STAEMME = new Set(OBST.split(' ').map(stamm));
 
 function istObst(name) {

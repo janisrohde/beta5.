@@ -23,7 +23,8 @@ self.addEventListener('install', (event) => {
     self.skipWaiting();
     event.waitUntil(
         caches.open(CACHE_NAME).then((cache) =>
-            Promise.all(CORE.map(url => cache.add(new Request(url, { cache: 'reload' })).catch(() => {})))
+            // Seiten und Programm müssen vollständig da sein, sonst bleibt der alte Stand offline erhalten
+            Promise.all(CORE.map(url => cache.add(new Request(url, { cache: 'reload' })).catch(e => { if (/\.(js|css)\?|index\.html/.test(url)) throw e; })))
         )
     );
 });

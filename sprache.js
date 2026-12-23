@@ -18,7 +18,7 @@ let schlange = [];             // {id, ton: Int16Array, ziel: Listen-ID, at}
 let lauf = 0, letzterBlock = 0, wache = null;
 let sendet = false, naechster = 0, fehlversuche = 0, uhr = null, abstand = null;
 let erkenner = null;
-let letzterLaut = 0;
+let letzterLaut = 0, stummSeit = 0;
 
 export function richteEin(anbindung) {
     o = anbindung;
@@ -45,8 +45,10 @@ async function ladeAblage() {
         const d = await oeffneAblage();
         if (!d) return;
         const alle = await new Promise(ok => { const r = d.transaction('saetze').objectStore('saetze').getAll(); r.onsuccess = () => ok(r.result); r.onerror = () => ok([]); });
-        const gut = alle.filter(x => x.ton?.length && x.ziel && Date.now() - x.at < 86400000);
-        alle.filter(x => !gut.includes(x)).forEach(x => imSpeicher(s => s.delete(x.id)));
+        const gut = alle.filter(x => x.ton?.length && x.ziel && Date.now() - x.at < 7 * 86400000);
+        const alt = alle.filter(x => !gut.includes(x));
+        alt.forEach(x => imSpeicher(s => s.delete(x.id)));
+        if (alt.length) o.hinweis('Sehr alte Sprachaufnahmen konnte ich nicht mehr eintragen. Bitte prüfe die Liste.');
         const da = new Set(schlange.map(x => x.id));
         schlange = [...gut.filter(x => !da.has(x.id)).sort((a, b) => a.at - b.at), ...schlange];
         if (schlange.length) { melde(); pumpe(); }
@@ -99,7 +101,10 @@ function wacheHalten() {
     if (!an || motor !== 'ton') { clearInterval(wache); return; }
     const still = Date.now() - letzterBlock;
     if (still > 2500) ctx?.resume?.().catch(() => {});
-    if (still > 6000) stoppe('unterbrochen');
+    // iPhone schaltet den Ton bei einem Anruf stumm, statt ihn zu beenden
+    const stumm = strom?.getAudioTracks?.()[0]?.muted;
+    stummSeit = stumm ? stummSeit || Date.now() : 0;
+    if (still > 6000 || (stummSeit && Date.now() - stummSeit > 5000)) stoppe('unterbrochen');
 }
 
 async function verbinde() {
@@ -138,6 +143,7 @@ export function stoppe(grund = 'fertig') {
     raeumeAuf();
     melde();
     if (grund === 'still') o.hinweis('Mikrofon aus, weil es still war. Zum Weiterreden antippen.');
+    if (grund === 'versteckt') o.hinweis('Mikrofon aus, weil die App zu war. Zum Weiterreden antippen.');
     if (grund === 'unterbrochen') o.hinweis('Das Mikrofon wurde unterbrochen. Zum Weiterreden antippen.');
     pumpe();   // Was noch wartet, wird weiter eingetragen
 }
@@ -311,7 +317,8 @@ function uebernimm(r, ziel) {
     const text = String(r.transcript_clean || r.transcript || '').slice(0, 400);
     if (istErfunden(text) && !r.actions.length) return;
     const gut = r.actions.filter(a => a && ['add', 'remove', 'update_qty'].includes(a.type) && typeof a.name === 'string' && a.name.trim()).slice(0, 25);
-    o.beiErgebnis({ ziel, text, aktionen: gut, unsicher: typeof r.confidence === 'number' && r.confidence < 0.6 });
+    const fragen = (Array.isArray(r.ask) ? r.ask : []).filter(a => a?.type === 'add' && typeof a.name === 'string' && a.name.trim()).slice(0, 5);
+    o.beiErgebnis({ ziel, text, aktionen: gut, fragen, unsicher: typeof r.confidence === 'number' && r.confidence < 0.6 });
 }
 
 // ===== RESERVE: ERKENNUNG DES BROWSERS =====

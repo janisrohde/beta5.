@@ -1,9 +1,9 @@
 // Datenschicht: Anmeldung, Listen, Produkte, Papierkorb, Fotos, Sicherung.
 // Regel Nummer 1: Es wird nie etwas endgültig gelöscht und nichts umgeschrieben, was schon da ist.
 import {
-    initializeApp, initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, signInAnonymously,
+    initializeApp, deleteApp, initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, signInAnonymously,
     initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
-    collection, doc, getDoc, getDocs, getDocFromServer, getDocsFromServer, waitForPendingWrites, setDoc, updateDoc, onSnapshot, query, where,
+    collection, doc, getDoc, getDocs, getDocFromServer, getDocsFromServer, waitForPendingWrites, terminate, setDoc, updateDoc, onSnapshot, query, where,
     serverTimestamp, enableNetwork, writeBatch, increment, deleteDoc
 } from './vendor/firebase.js?v=3.0.0';
 import { photoKey } from './photo-key.js?v=3.0.0';
@@ -13,14 +13,54 @@ export const VERSION = '3.0.0';
 export const PRODUKT_TAGE = 7;
 export const LISTEN_TAGE = 30;
 
-const app = initializeApp({
+const EINSTELLUNG = {
     apiKey: 'AIzaSyDN17KahTrjPxIM2BfBSSJxou5y6U6PZHY',
     authDomain: 'einkaufsliste-familie-69283.firebaseapp.com',
     projectId: 'einkaufsliste-familie-69283',
     storageBucket: 'einkaufsliste-familie-69283.firebasestorage.app',
     messagingSenderId: '748125742090',
     appId: '1:748125742090:web:2a03355797d48ae741ebf3'
-});
+};
+const mitSpeicher = a => initializeFirestore(a, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+
+// ===== UMZUG VON VERSION 2 =====
+// Version 2 legte Änderungen oft ohne Gerätekonto ab. Diese Schlange sendet Firestore nur, solange kein
+// Konto angemeldet ist. Liegt dort noch etwas, wird es vor dem normalen Start abgeschickt.
+function alteReste() {
+    return new Promise(ja => {
+        const uhr = setTimeout(() => ja(0), 1500);
+        const fertig = n => { clearTimeout(uhr); ja(n); };
+        try {
+            const r = indexedDB.open(`firestore/[DEFAULT]/${EINSTELLUNG.projectId}/main`);
+            r.onupgradeneeded = () => r.transaction.abort();   // Es gibt noch keine Datenbank: auch keine leere anlegen
+            r.onerror = e => { e.preventDefault?.(); fertig(0); };
+            r.onsuccess = () => {
+                const d = r.result;
+                if (!d.objectStoreNames.contains('mutations')) { d.close(); fertig(0); return; }
+                const q = d.transaction('mutations').objectStore('mutations').getAll();
+                q.onsuccess = () => { d.close(); fertig(q.result.filter(m => !m.userId).length); };
+                q.onerror = () => { d.close(); fertig(0); };
+            };
+        } catch (e) { fertig(0); }
+    });
+}
+let resteWarten = false;
+if (await alteReste()) {
+    resteWarten = true;
+    if (navigator.onLine) {
+        const alt = initializeApp(EINSTELLUNG);
+        try {
+            const alteDb = mitSpeicher(alt);
+            resteWarten = !(await Promise.race([waitForPendingWrites(alteDb).then(() => true), new Promise(r => setTimeout(() => r(false), 8000))]));
+            await terminate(alteDb);
+        } catch (e) { console.warn('[Einkaufsliste] Umzug', e); }
+        try { await deleteApp(alt); } catch (e) { /* schon weg */ }
+    }
+}
+// Ohne Netz gestartet: sobald es wieder da ist, neu laden und dann abschicken
+if (resteWarten) window.addEventListener('online', () => setTimeout(() => location.reload(), 1500), { once: true });
+
+const app = initializeApp(EINSTELLUNG);
 // Bei Balken ohne Antwort (Supermarkt) würde die Kontoabfrage beim Start bis zu 60 s alles aufhalten,
 // auch das Speichern auf dem Gerät. Deshalb darf sie nur in der Startphase höchstens 2,5 s dauern.
 let kontoLaedt = true;
@@ -36,7 +76,7 @@ const auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, brow
 auth.authStateReady().finally(() => { kontoLaedt = false; });
 let db;
 try {
-    db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+    db = mitSpeicher(app);
 } catch (e) {
     db = initializeFirestore(app, {});
 }
@@ -516,8 +556,9 @@ export async function spieleSicherungEin(sicherung) {
             else if (ist.deletedAt) arbeit.push(b => b.update(ref, { deletedAt: null }));
         }
         nProdukte += arbeit.length;
+        const kategorienDa = new Set((await getDocsFromServer(collection(db, 'lists', listId, 'categories'))).docs.map(d => d.id));
         for (const c of (l.categories || []).slice(0, 100)) {
-            if (gutId(c.id)) arbeit.push(b => b.set(doc(db, 'lists', listId, 'categories', c.id), { id: c.id, name: String(c.data?.name || 'Eigene').slice(0, 40), emoji: '🏷️' }, { merge: true }));
+            if (gutId(c.id) && !kategorienDa.has(c.id)) arbeit.push(b => b.set(doc(db, 'lists', listId, 'categories', c.id), { id: c.id, name: String(c.data?.name || 'Eigene').slice(0, 40), emoji: '🏷️' }, { merge: true }));
         }
         for (let i = 0; i < arbeit.length; i += 15) {
             const b = writeBatch(db);
