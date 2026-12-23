@@ -1,9 +1,9 @@
 // Oberfläche: Übersicht, Liste, Einkauf im Laden, Sprache, Fenster.
-import * as D from './daten.js?v=3.0.0';
-import * as S from './sprache.js?v=3.0.0';
-import { ABTEILUNGEN, LAEDEN, STANDARD_WEG, abteilungVon, abteilungName, wegFuer, lerneWeg, erkenneAbteilung, speicherKategorie, falten } from './abteilungen.js?v=3.0.0';
-import { leseEingabe, findeAufListe, istRuecknahme } from './verstehen.js?v=3.0.0';
-import { photoKey } from './photo-key.js?v=3.0.0';
+import * as D from './daten.js?v=3.1.0';
+import * as S from './sprache.js?v=3.1.0';
+import { LAEDEN, STANDARD_WEG, abteilungVon, gruppeIn, auswahlIn, istDrogerie, ladenAusName, genauBekannt, merkSchluessel, abteilungName, wegFuer, lerneWeg, erkenneAbteilung, speicherKategorie, falten } from './abteilungen.js?v=3.1.0';
+import { leseEingabe, findeAufListe } from './verstehen.js?v=3.1.0';
+import { photoKey } from './photo-key.js?v=3.1.0';
 
 const $ = id => document.getElementById(id);
 const el = (tag, klasse, text) => { const e = document.createElement(tag); if (klasse) e.className = klasse; if (text !== undefined) e.textContent = text; return e; };
@@ -32,7 +32,7 @@ function los() {
         b.hidden = !rueck; b.textContent = knopf;
         b.onclick = () => { m.hidden = true; rueck?.(); };
         // Nie über der Eingabeleiste oder dem Sprachfeld
-        const unten = !$('liste').hidden ? (S.laeuft() ? $('sprechen') : $('leiste')).offsetHeight : 90;
+        const unten = !$('liste').hidden ? (!$('sprechen').hidden ? $('sprechen') : $('leiste')).offsetHeight : 90;
         m.style.setProperty('--meldung-unten', Math.max(80, unten + 10) + 'px');
         ([...document.querySelectorAll('dialog[open]')].pop() || document.body).append(m);   // über offenen Fenstern zeigen
         m.hidden = false;
@@ -98,6 +98,8 @@ function los() {
         if (id === listId && gezeigt) return;
         gezeigt = true;
         S.stoppe();
+        fasst = null; clearTimeout(fasstUhr); zeigeSprechen(false);
+        $('erledigt').open = false;
         frisch.clear();
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
         if (id) {
@@ -161,9 +163,35 @@ function los() {
     }
 
     // ===== LISTE ZEICHNEN =====
-    const ordnung = () => ({ eigene: D.eigeneAbteilungen, gemerkt: D.gemerkteAbteilungen() });
+    const ordnung = () => ({ eigene: D.eigeneAbteilungen, gemerkt: D.gemerkteAbteilungen(), ki: D.kiAbteilungen() });
     const abteilung = p => abteilungVon(p, ordnung());
-    const aktuellerLaden = () => einkauf?.laden || letzterLaden;
+    // Beim Einkauf der gewählte Laden, sonst der Name der Liste („dm“). Eine normale Liste wird nie zur Drogerie.
+    const aktuellerLaden = () => einkauf?.laden || ladenAusName(D.listen.find(x => x.id === listId)?.name || '') || (istDrogerie(letzterLaden) ? null : letzterLaden);
+    const gruppe = p => gruppeIn(aktuellerLaden(), abteilung(p));
+
+    // Was die Wortliste nicht sicher kennt, sortiert die KI ein. Das Ergebnis merkt sich die ganze Familie.
+    let sortUhr = null, sortLaeuft = false, sortWarte = 0;
+    const gefragt = new Set();
+    function sortiereMitKI() {
+        clearTimeout(sortUhr);
+        if (!listId || sortLaeuft || !listeBestaetigt || !navigator.onLine) return;
+        const { gemerkt, ki } = ordnung();
+        const namen = [...new Set(D.offene().filter(p => p.catBy !== 'hand' && !D.eigeneAbteilungen.some(c => c.id === p.category)).map(p => p.name.trim()))]
+            .filter(n => { const k = merkSchluessel(n); return n.length < 81 && !genauBekannt(n) && !gemerkt[k] && !ki[k] && !gefragt.has(k); }).slice(0, 40);
+        if (!namen.length) return;
+        const id = listId;
+        sortUhr = setTimeout(async () => {
+            sortLaeuft = true;
+            try {
+                const r = await S.sortiere(namen, aktuellerLaden());
+                namen.forEach(n => gefragt.add(merkSchluessel(n)));
+                D.merkeKI(id, Object.fromEntries(Object.entries(r).map(([n, a]) => [merkSchluessel(n), a])));
+                sortWarte = 0;
+            } catch (e) { sortWarte = Math.min(600000, (sortWarte || 15000) * 2); setTimeout(zeichneListe, sortWarte); }
+            sortLaeuft = false;
+            if (!sortWarte) zeichneListe();
+        }, sortWarte || 600);
+    }
     const weg = laden => wegFuer(laden, { gelernt: laden ? D.gelernterWeg(laden) : null, eigene: D.eigeneAbteilungen });
 
     let geplant = 0, fehltSeit = 0;
@@ -184,8 +212,9 @@ function los() {
         const offen = D.offene();
         const o = ordnung();
         const gruppen = new Map();
-        offen.forEach(p => { const a = abteilungVon(p, o); if (!gruppen.has(a)) gruppen.set(a, []); gruppen.get(a).push(p); });
-        const reihenfolge = weg(aktuellerLaden());
+        const laden = aktuellerLaden();
+        offen.forEach(p => { const a = gruppeIn(laden, abteilungVon(p, o)); if (!gruppen.has(a)) gruppen.set(a, []); gruppen.get(a).push(p); });
+        const reihenfolge = weg(laden);
         const rang = id => { const i = reihenfolge.indexOf(id); return i < 0 ? 999 : i; };
         const folge = [...gruppen.keys()].sort((a, b) => rang(a) - rang(b));
 
@@ -199,16 +228,20 @@ function los() {
             abgleich(s.lastChild, gruppen.get(a), p => p.id, baueZeile, fuelleZeile);
         });
 
-        const erledigt = einkauf ? D.erledigte(einkauf.start).filter(p => p.deletedReason !== 'entfernt') : D.erledigte(Date.now() - 86400000).filter(p => p.deletedReason !== 'entfernt');
+        // Unten nur das Neueste, zugeklappt. Alles andere steht im Menü unter „Zuletzt gelöscht“
+        const erledigt = einkauf ? D.erledigte(einkauf.start).filter(p => p.deletedReason !== 'entfernt') : D.erledigte(Date.now() - 3 * 3600000).filter(p => p.deletedReason !== 'entfernt');
         $('erledigt').hidden = !erledigt.length;
         $('erledigtText').textContent = `${einkauf ? 'Im Wagen' : 'Abgehakt'} (${erledigt.length})`;
-        abgleich($('erledigtListe'), erledigt.slice(0, 100), p => p.id, p => {
+        abgleich($('erledigtListe'), erledigt.slice(0, einkauf ? 100 : 5), p => p.id, p => {
             const z = el('div', 'zeile ab'), b = el('button', 'haken'), k = el('span', 'kreis');
             b.type = 'button'; k.append(bild('haken')); b.append(k, el('span', 'name')); z.append(b);
             b.onclick = () => { D.holeZurueck(listId, [p.id]); meldung(`„${p.name}“ steht wieder auf der Liste`, null, 2500); };
             return z;
         }, (z, p) => { const n = z.querySelector('.name'); n.textContent = p.name + (p.qty ? `, ${p.qty}` : ''); z.firstChild.setAttribute('aria-label', `${p.name} zurück auf die Liste`); });
 
+        $('erledigtMehr').hidden = !!einkauf;
+
+        sortiereMitKI();
         const leer = $('leer');
         leer.hidden = offen.length > 0 || (!listeBestaetigt && !D.produkte.length);
         leer.textContent = einkauf && erledigt.length ? 'Alles im Wagen.' : 'Hier fehlt noch nichts. Tippe aufs Mikrofon und sag, was du brauchst.';
@@ -269,7 +302,7 @@ function los() {
         if (gehtGerade.has(p.id)) return;
         const id = listId;
         gehtGerade.set(p.id, 1);
-        if (einkauf) { const a = abteilung(p); if (!einkauf.besucht.includes(a)) einkauf.besucht.push(a); sichereEinkauf(); }
+        if (einkauf) { const a = gruppe(p); if (!einkauf.besucht.includes(a)) einkauf.besucht.push(a); sichereEinkauf(); }
         navigator.vibrate?.(12);
         // Kurz den Haken zeigen, dann speichern. Verlässt man die App vorher, wird sofort gespeichert.
         z.classList.add('geht');
@@ -373,9 +406,9 @@ function los() {
             m.append(minus, q, plus);
 
             const w = el('div', 'wahl');
-            const jetzt = abteilung(p);
+            const jetzt = istDrogerie(aktuellerLaden()) ? abteilung(p) : gruppe(p);
             let alleZeigen = false;
-            const male = () => w.replaceChildren(...(alleZeigen ? [] : [(() => { const b = el('button', '', abteilungName(neu.kat || jetzt, D.eigeneAbteilungen)); b.type = 'button'; b.setAttribute('aria-pressed', 'true'); b.onclick = () => { alleZeigen = true; male(); }; return b; })(), (() => { const b = el('button', '', 'Ändern'); b.type = 'button'; b.onclick = () => { alleZeigen = true; male(); w.firstChild?.focus(); }; return b; })()]), ...(!alleZeigen ? [] : [...ABTEILUNGEN, ...D.eigeneAbteilungen].map(a => {
+            const male = () => w.replaceChildren(...(alleZeigen ? [] : [(() => { const b = el('button', '', abteilungName(neu.kat || jetzt, D.eigeneAbteilungen)); b.type = 'button'; b.setAttribute('aria-pressed', 'true'); b.onclick = () => { alleZeigen = true; male(); }; return b; })(), (() => { const b = el('button', '', 'Ändern'); b.type = 'button'; b.onclick = () => { alleZeigen = true; male(); w.firstChild?.focus(); }; return b; })()]), ...(!alleZeigen ? [] : [...auswahlIn(aktuellerLaden()), ...D.eigeneAbteilungen].map(a => {
                 const b = el('button', '', a.name); b.type = 'button';
                 b.setAttribute('aria-pressed', String((neu.kat || jetzt) === a.id));
                 b.onclick = () => { neu.kat = a.id; alleZeigen = false; male(); };
@@ -459,7 +492,7 @@ function los() {
                 const suche = async () => { if (!aktiv) return; try { const c = await det.detect(video); if (c.length) return gefunden(c[0].rawValue); } catch (e) { /* nächstes Bild */ } setTimeout(suche, 120); };
                 suche();
             } else {
-                if (!window.ZXing) await new Promise((ja, nein) => { const s = el('script'); s.src = 'vendor/zxing.js?v=3.0.0'; s.onload = ja; s.onerror = nein; document.head.append(s); });
+                if (!window.ZXing) await new Promise((ja, nein) => { const s = el('script'); s.src = 'vendor/zxing.js?v=3.1.0'; s.onload = ja; s.onerror = nein; document.head.append(s); });
                 if (!aktiv) return;
                 leser = new window.ZXing.BrowserMultiFormatReader();
                 await leser.decodeFromConstraints(bildWunsch, video, r => { if (r) gefunden(r.getText()); });
@@ -497,7 +530,7 @@ function los() {
     }
 
     // ===== SPRECHEN =====
-    let gesprochen = [];   // {text, undo, minus}
+    let entwurf = null, fasst = null, fasstUhr = null;   // fasst: dieses Gespräch wird gerade zusammengefasst
     const wellen = [...document.querySelectorAll('.wellen i')];
     S.richteEin({
         ziel: () => listId,
@@ -505,101 +538,96 @@ function los() {
         bekannt: ziel => [...new Set(D.alleNamen(ziel))].slice(-120),
         token: D.anmeldeToken,
         protokoll: (w, e) => D.Protokoll.melde(w, e),
-        hinweis: t => meldung(t, null, 7000),
+        // Ein Angebot mit Knopf („Auch eintragen“) nie durch einen Hinweis verdecken
+        hinweis: t => { if ($('meldung').hidden || $('meldung').querySelector('button').hidden) meldung(t, null, 7000); },
         beiPegel: p => wellen.forEach((w, i) => { w.style.transform = `scaleY(${Math.max(0.18, Math.min(1, p * [0.7, 1, 0.85, 1.1, 0.6][i] + 0.12))})`; }),
         beiText: t => { $('sprechText').textContent = `„${t}“`; },
         beiZustand: s => {
             const offen = s.an || s.startet;
-            const wechsel = offen === $('sprechen').hidden;
-            if (wechsel && offen) { $('meldung').hidden = true; $('text').blur(); }
-            if (wechsel) wachBleiben(offen || !!einkauf);
-            if (wechsel && !offen) uebernimmFragen();
-            $('sprechen').hidden = !offen; $('leiste').hidden = offen;
-            if (wechsel && listId) (offen ? $('sprechFertig') : $('mikro')).focus({ preventScroll: true });
-            $('sprechStatus').textContent = s.startet ? 'Mikrofon startet …'
-                : !s.online ? 'Kein Internet. Ich merke mir alles und trage es gleich nach.'
-                    : s.gestoert && s.wartend ? 'Ich höre zu. Das Eintragen dauert gerade etwas.'
-                        : 'Ich höre zu';
+            zeigeSprechen(offen || !!fasst, fasst ? '' : s.startet ? 'Mikrofon startet …'
+                : !s.online ? 'Kein Internet. Ich merke mir alles und trage es später ein.'
+                    : s.gestoert && s.wartend ? 'Ich höre zu. Das Verstehen dauert gerade etwas.'
+                        : 'Ich höre zu');
             if (!offen) wellen.forEach(w => { w.style.transform = ''; });
-            if (!offen && !s.wartend) { setTimeout(() => { if (!S.laeuft()) { frisch.clear(); zeichneListe(); } }, 1500); }
         },
-        beiErgebnis: ({ ziel, text, aktionen, unsicher, fragen = [] }) => {
-            const hier = ziel === listId;
-            if (text && hier) $('sprechText').textContent = `„${text}“`;
-            if (hier && !aktionen.length && istRuecknahme(text)) {
-                const letzte = gesprochen.filter(x => x.undo).pop();
-                if (letzte) { gesprochen = gesprochen.filter(x => x !== letzte); letzte.undo(); $('sprechText').textContent = `Zurückgenommen: ${letzte.text}`; zeichneNeu(); return; }
-            }
-            const weg_ = aktionen.filter(a => a.type === 'remove');
-            const vorher = gesprochen.length;
-            let getan = 0;
-            for (const a of aktionen) {
-                if (unsicher && a.type === 'add' && hier) { gesprochen.push({ text: a.name + (a.qty ? ' ' + a.qty : '') + '?', frage: () => wende(a, ziel) }); continue; }
-                if (a.type === 'remove' && (unsicher || weg_.length > 3)) { const p = findeAufListe(a.name, D.offene(ziel)); if (p && hier) gesprochen.push({ text: `${p.name} entfernen?`, minus: true, frage: () => wende(a, ziel) }); continue; }
-                wende(a, ziel); getan++;
-            }
-            for (const a of fragen) if (!hier) { wende(a, ziel); getan++; } else gesprochen.push({ text: a.name + (a.qty ? ' ' + a.qty : '') + '?', frage: () => wende(a, ziel) });
-            if (!aktionen.length && text && hier) $('sprechText').textContent = `„${text}“ – kein Produkt erkannt`;
-            zeichneNeu();
-            if (S.laeuft()) return;
-            // Antwort kam erst nach „Fertig“: Fragen gleich beantworten, nichts still verwerfen
-            if (hier && gesprochen.slice(vorher).some(x => x.frage)) uebernimmFragen();
-            else if (getan) meldung(`${zahlwort(getan, 'Änderung', 'Änderungen')} per Sprache eingetragen${hier ? '' : ` in „${D.listen.find(l => l.id === ziel)?.name || 'Liste'}“`}`, null, 4000);
-        }
+        beiEntwurf: e => { if (e.ziel === listId) { entwurf = e; zeichneNeu(); } },
+        beiFertig: e => trageEin(e)
     });
+
+    const alsText = x => (x.qty ? x.qty + ' ' : '') + x.name;
+    // Erst hier kommt etwas auf die Liste. Unsicheres wird nur angeboten, nie von allein eingetragen.
+    async function trageEin({ ziel, id, items, remove, unklar, leer }) {
+        const hier = ziel === listId;
+        if (fasst === id) { clearTimeout(fasstUhr); fasst = null; zeigeSprechen(false); }
+        if (leer) return;
+        const zurueck = [], neu = [];
+        const tu = l => l.forEach(a => { const u = wende(a, ziel); if (u) { zurueck.push(u); neu.push(a.type === 'remove' ? `${a.name} weg` : alsText(a)); } });
+        tu(items.map(x => ({ ...x, type: 'add' })));
+        // Viele Löschungen auf einmal nur nach Rückfrage
+        if (remove.length > 3 && !(await frage('Wirklich entfernen?', `${remove.map(x => x.name).join(', ')} von der Liste nehmen?`, 'Entfernen', { rot: true }))) remove = [];
+        tu(remove.map(x => ({ ...x, type: 'remove' })));
+        setTimeout(() => { if (!S.laeuft()) { frisch.clear(); zeichneListe(); } }, 6000);
+        const wo = hier ? '' : ` in „${D.listen.find(l => l.id === ziel)?.name || 'Liste'}“`;
+        const was = neu.length ? `Eingetragen${wo}: ${neu.length > 5 ? zahlwort(neu.length, 'Änderung', 'Änderungen') : neu.join(', ')}.` : items.length ? 'Steht alles schon auf der Liste.' : '';
+        if (unklar.length) meldung(`${was} Nicht sicher verstanden: ${unklar.map(alsText).join(', ')}`.trim(), () => { unklar.forEach(x => wende({ ...x, type: 'add' }, ziel)); }, 15000, 'Auch eintragen');
+        else if (zurueck.length) meldung(was, () => zurueck.reverse().forEach(f => f()), 8000);
+        else meldung(was || 'Ich habe kein Produkt gehört.', null, 4000);
+    }
     function wende(a, id = listId) {
         const hier = id === listId;
         if (a.type === 'remove') {
             const p = D.offene(id).find(x => x.id === a.id) || findeAufListe(a.name, D.offene(id));
             if (!p) return;
-            if (einkauf && hier) { const abt = abteilung(p); if (!einkauf.besucht.includes(abt)) { einkauf.besucht.push(abt); sichereEinkauf(); } }
+            if (einkauf && hier) { const abt = gruppe(p); if (!einkauf.besucht.includes(abt)) { einkauf.besucht.push(abt); sichereEinkauf(); } }
             D.entferne(id, [p.id], einkauf && hier ? 'abgehakt' : 'sprache');
-            if (hier) gesprochen.push({ text: `${p.name} weg`, minus: true, undo: () => D.holeZurueck(id, [p.id]) });
-            return;
+            return () => D.holeZurueck(id, [p.id]);
         }
         const r = fuegeHinzu({ name: a.name.trim(), qty: a.qty || null }, 'sprache', id);
-        if (!hier) return;
-        if (r.art === 'neu') { frisch.add(r.id); gesprochen.push({ text: r.name + (r.qty ? ' ' + r.qty : ''), undo: () => D.entferne(id, [r.id], 'entfernt') }); zeigeProdukt(r.id); }
-        else if (r.art === 'menge') { frisch.add(r.id); gesprochen.push({ text: `${r.name}: ${r.qty}`, undo: () => D.aendereProdukt(id, r.id, { qty: r.vorher }) }); zeigeProdukt(r.id); }
-        else gesprochen.push({ text: `${r.name} steht schon da`, da: true });
-    }
-    // Nach „Fertig“: Gesagtes kommt auf die Liste (rückgängig möglich), unsicheres Entfernen passiert nie von allein
-    function uebernimmFragen() {
-        const offen = gesprochen.filter(x => x.frage);
-        if (!offen.length) return;
-        gesprochen = gesprochen.filter(x => !x.frage);
-        const ab = gesprochen.length, neu = offen.filter(x => !x.minus), bleibt = offen.filter(x => x.minus);
-        neu.forEach(x => x.frage());
-        const zurueck = gesprochen.slice(ab).filter(x => x.undo);
-        const teile = [];
-        if (neu.length) teile.push(`Nicht sicher verstanden, aber eingetragen: ${neu.map(x => x.text.replace(/\?$/, '')).join(', ')}.`);
-        if (bleibt.length) teile.push(`Noch auf der Liste: ${bleibt.map(x => x.text.replace(/ entfernen\?$/, '')).join(', ')}.`);
-        setTimeout(() => meldung(teile.join(' '), zurueck.length ? () => zurueck.forEach(x => x.undo()) : null, 10000), 60);
+        if (r.art === 'schonda') return null;
+        if (hier) { frisch.add(r.id); zeigeProdukt(r.id); }
+        return r.art === 'neu' ? () => D.entferne(id, [r.id], 'entfernt') : () => D.aendereProdukt(id, r.id, { qty: r.vorher });
     }
     let zuletztGezeigt = '';
     function zeichneNeu() {
-        const v = gesprochen.slice(-6);
-        const sig = v.map(x => x.text).join('|') + gesprochen.length;
+        if ($('sprechen').hidden || !entwurf) return;
+        const schon = x => { const p = findeAufListe(x.name, D.offene()); return p && !p.ungenau && (!x.qty || x.qty === p.qty); };
+        const v = [...entwurf.items.map(x => ({ ...x, art: schon(x) ? 'da' : '' })), ...entwurf.remove.map(x => ({ ...x, art: 'minus' })), ...entwurf.unklar.map(x => ({ ...x, art: 'frage' }))];
+        if (entwurf.text) $('sprechText').textContent = `„${entwurf.text}“`;
+        const sig = JSON.stringify(v);
         if (sig === zuletztGezeigt) return;
         zuletztGezeigt = sig;
         $('sprechNeu').replaceChildren(...v.map(x => {
-            const b = el(x.da ? 'span' : 'button', 'marke' + (x.minus ? ' minus' : '') + (x.frage ? ' frage' : ''), x.text);
-            if (x.da) return b;
+            const text = x.art === 'minus' ? `${x.name} entfernen` : x.art === 'da' ? `${x.name} steht schon da` : alsText(x) + (x.art === 'frage' ? '?' : '');
+            const b = el('button', 'marke ' + x.art, text);
             b.type = 'button';
-            b.append(bild(x.frage ? 'plus' : 'kreuz'));
-            b.setAttribute('aria-label', x.frage ? `${x.text} Übernehmen` : `${x.text} rückgängig`);
-            b.onclick = () => { gesprochen = gesprochen.filter(y => y !== x); (x.frage || x.undo)(); zeichneNeu(); };
+            b.append(bild(x.art === 'frage' ? 'plus' : 'kreuz'));
+            b.setAttribute('aria-label', x.art === 'frage' ? `${alsText(x)} übernehmen` : `${text}, weglassen`);
+            b.onclick = () => (x.art === 'frage' ? S.bestaetige(x) : S.lassWeg(x.name));
             return b;
         }));
         $('sprechNeu').scrollTop = 1e6;
     }
-    $('mikro').onclick = () => { gesprochen = []; zuletztGezeigt = 'x'; $('sprechText').textContent = 'Sag nacheinander, was fehlt. Du kannst weiterreden.'; zeichneNeu(); S.starte(); };
+    $('mikro').onclick = () => { entwurf = null; fasst = null; clearTimeout(fasstUhr); frisch.clear(); zuletztGezeigt = ''; $('sprechNeu').replaceChildren(); $('sprechText').textContent = 'Sag einfach, was fehlt. Du kannst dich verbessern: „Mandarinen, nein, Äpfel“.'; S.starte(); };
     $('sprechFertig').onclick = () => {
-        const n = gesprochen.filter(x => x.undo), warten = S.wartet();
+        const id = S.gespraech();
+        if (!id) { S.stoppe(); return; }
+        fasst = id;
         S.stoppe();
-        if (warten || S.wartet()) meldung('Der letzte Satz wird noch eingetragen …', null, 4000);
-        else if (n.length) meldung(`${zahlwort(n.length, 'Änderung', 'Änderungen')} per Sprache`, () => n.forEach(x => x.undo()));
+        if (fasst !== id) return;   // nichts gesagt
+        zeigeSprechen(true, 'Einen Moment, ich fasse zusammen …');
+        // Dauert es zu lange, läuft es im Hintergrund weiter
+        fasstUhr = setTimeout(() => { fasst = null; zeigeSprechen(false); meldung(navigator.onLine ? 'Das dauert gerade etwas. Ich trage es gleich ein.' : 'Kein Internet. Ich trage es ein, sobald du wieder Netz hast.', null, 5000); }, navigator.onLine ? 9000 : 300);
     };
+    function zeigeSprechen(offen, status) {
+        const wechsel = offen === $('sprechen').hidden;
+        if (wechsel && offen) { $('meldung').hidden = true; $('text').blur(); }
+        $('sprechen').hidden = !offen; $('leiste').hidden = offen;
+        $('sprechen').classList.toggle('fasst', !!fasst);
+        $('sprechFertig').disabled = !!fasst;
+        if (status) $('sprechStatus').textContent = status;
+        if (wechsel && listId) (offen ? $('sprechFertig') : $('mikro')).focus({ preventScroll: true });
+        if (wechsel) wachBleiben(offen || !!einkauf);
+    }
 
     // ===== EINKAUF IM LADEN =====
     const ladenName = id => LAEDEN.find(l => l.id === id)?.name || 'Laden';
@@ -641,7 +669,7 @@ function los() {
             fenster(`Dein Weg bei ${ladenName(e.laden)}`, (d, zu) => {
                 d.append(el('p', '', 'Du bist anders gelaufen als gedacht. Soll die Liste nächstes Mal so sortiert sein?'));
                 const o = el('ol', 'weg-liste');
-                e.besucht.filter(a => a !== 'sonstiges').forEach(a => { const li = el('li'); li.append(el('span', '', abteilungName(a, D.eigeneAbteilungen))); o.append(li); });
+                e.besucht.filter(a => !['sonstiges', 'fehlt'].includes(a)).forEach(a => { const li = el('li'); li.append(el('span', '', abteilungName(a, D.eigeneAbteilungen))); o.append(li); });
                 const p = el('div', 'paar');
                 p.append(knopf('Nein', '', () => zu()), knopf('Ja, merken', 'haupt', () => { D.merkeWeg(id, e.laden, neu); zu(); meldung('Gemerkt, für die ganze Familie', null, 3000); }));
                 d.append(o, p);
@@ -653,7 +681,7 @@ function los() {
         fenster(`Laufweg bei ${ladenName(laden)}`, (d, zu) => {
             const wahl = el('div', 'wahl');
             LAEDEN.forEach(l => { const b = el('button', '', l.name); b.type = 'button'; b.setAttribute('aria-pressed', String(l.id === laden)); b.onclick = () => { zu(); aendereWeg(l.id); }; wahl.append(b); });
-            let r = weg(laden).filter(a => a !== 'sonstiges');
+            let r = weg(laden).filter(a => !['sonstiges', 'fehlt'].includes(a));
             const o = el('ol', 'weg-liste');
             const male = fokus => {
                 o.replaceChildren(...r.map((a, i) => {
@@ -723,6 +751,7 @@ function los() {
             d.append(box, el('p', '', ''), knopf('Schließen', 'breit', () => zu()));
         });
     }
+    $('erledigtMehr').onclick = () => zeigeGeloeschte();
     function zeigeGeloeschte() {
         const id = listId;
         zurueckholListe('Zuletzt gelöscht', `In den letzten ${D.PRODUKT_TAGE} Tagen wurde nichts gelöscht.`, D.erledigte().slice(0, 200).map(p => ({ id: p.id, name: p.name, klein: vorZeit(D.ms(p.deletedAt)) + (p.deletedBy ? ` von ${p.deletedBy}` : '') })), x => D.holeZurueck(id, [x.id]));

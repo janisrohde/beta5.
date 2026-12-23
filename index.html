@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob: https://*.openfoodfacts.org https://*.openbeautyfacts.org https://*.openproductsfacts.org https://*.openpetfoodfacts.org; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://einkaufsliste-sprache.janis-rohde.workers.dev https://world.openfoodfacts.org https://world.openbeautyfacts.org https://world.openproductsfacts.org https://world.openpetfoodfacts.org; media-src 'self' blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<meta name="app-version" content="3.0.0">
+<meta name="app-version" content="3.1.0">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="referrer" content="no-referrer">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -16,8 +16,8 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=3.0.0">
-<link rel="modulepreload" href="vendor/firebase.js?v=3.0.0">
+<link rel="stylesheet" href="style.css?v=3.1.0">
+<link rel="modulepreload" href="vendor/firebase.js?v=3.1.0">
 <title>Einkaufsliste</title>
 </head>
 <body>
@@ -47,7 +47,7 @@
     <button class="losgehen" id="losgehen"><svg class="i"><use href="#i-wagen"/></svg><span id="losText">Einkauf starten</span></button>
     <div id="gruppen"></div>
     <p class="leer" id="leer" hidden></p>
-    <details id="erledigt" hidden><summary><span id="erledigtText"></span></summary><div id="erledigtListe" class="block"></div></details>
+    <details id="erledigt" hidden><summary><span id="erledigtText"></span></summary><div id="erledigtListe" class="block"></div><button type="button" class="mehr-alt" id="erledigtMehr">Ältere anzeigen</button></details>
   </main>
   <footer class="fuss leiste" id="leiste">
     <div id="vorschlaege" class="vorschlaege" hidden></div>
@@ -93,6 +93,6 @@
 <symbol id="i-runter" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
 </defs></svg>
 <noscript>Bitte JavaScript einschalten, dann ist deine Einkaufsliste da.</noscript>
-<script type="module" src="app.js?v=3.0.0"></script>
+<script type="module" src="app.js?v=3.1.0"></script>
 </body>
 </html>

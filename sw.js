@@ -3,7 +3,7 @@
 // - CSS/JS/Bilder: versioniert (?v=…) aus dem Cache
 // - Firestore, Google-Fonts usw. werden nie abgefangen
 // - Updates: die Seite prüft version.json und lädt sich selbst neu (wie Streak-App)
-const VERSION = '3.0.0';
+const VERSION = '3.1.0';
 const CACHE_NAME = 'einkaufsliste-v9-' + VERSION;
 const CORE = [
     './',

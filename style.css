@@ -80,7 +80,11 @@ button:active { transform: scale(.98); }
 .zeile.geht .kreis .i, .ab .kreis .i { opacity: 1; }
 @keyframes geht { 45% { opacity: 1; transform: none; } to { opacity: 0; transform: translateX(24px); } }
 .leer { margin: 48px 28px; text-align: center; color: var(--leise); font-size: 1.1875rem; }
-#erledigt summary { min-height: 52px; display: flex; align-items: center; padding: 0 6px; color: var(--leise); font-weight: 700; font-size: 1.0625rem; cursor: pointer; list-style: none; }
+#erledigt { margin-top: 4px; }
+#erledigt .zeile { min-height: 48px; }
+#erledigt .name { font-size: 1rem; }
+.mehr-alt { min-height: 48px; padding: 0 6px; color: var(--leise); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+#erledigt summary { min-height: 48px; display: flex; align-items: center; padding: 0 6px; color: var(--leise); font-weight: 700; font-size: 1.0625rem; cursor: pointer; list-style: none; }
 #erledigt summary::-webkit-details-marker { display: none; }
 #erledigt summary::after { content: ''; width: 9px; height: 9px; margin-left: 10px; border: solid currentColor; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg) translate(-2px, -2px); }
 #erledigt[open] summary::after { transform: rotate(-135deg) translate(-3px, -3px); }
@@ -125,10 +129,16 @@ input::placeholder { color: var(--leise); opacity: 1; }
 .wellen { display: flex; align-items: center; gap: 5px; height: 40px; flex: none; }
 .wellen i { width: 6px; height: 38px; border-radius: 3px; background: var(--orange); transform: scaleY(.18); transition: transform .09s linear; }
 #sprechText { min-height: 1.4em; color: var(--auf-nacht-leise); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.marken { display: flex; flex-wrap: wrap; gap: 8px; max-height: 104px; overflow-y: auto; }
+.marken { display: flex; flex-wrap: wrap; gap: 8px; max-height: min(38vh, 320px); overflow-y: auto; }
 .marken:empty { display: none; }
 .sprechen .marke { background: #FFE8D2; color: #1E2A4F; }
 .sprechen .marke.minus { background: #DDE3F5; }
+.sprechen .marke.da { background: transparent; color: var(--auf-nacht-leise); padding-inline: 8px; }
+.sprechen.fasst .marke { opacity: .55; pointer-events: none; }
+.sprechen.fasst .wellen i { animation: denkt 1s ease-in-out infinite alternate; }
+.sprechen.fasst .wellen i:nth-child(2n) { animation-delay: -.5s; }
+.sprechen.fasst .knopf { opacity: .5; }
+@keyframes denkt { from { transform: scaleY(.18); } to { transform: scaleY(.6); } }
 .sprechen .marke.frage { background: transparent; color: #FFFFFF; box-shadow: inset 0 0 0 2px #FFC53D; }
 .sprechen .knopf { background: #FFFFFF; color: #1E2A4F; }
 

@@ -8,7 +8,9 @@ export const ABTEILUNGEN = [
     { id: 'fleisch', name: 'Fleisch, Wurst & Fisch', alt: ['fleisch'] },
     { id: 'kuehl', name: 'Milch, Käse & Eier', alt: ['milch'] },
     { id: 'fruehstueck', name: 'Frühstück, Kaffee & Tee', alt: ['fruehstueck'] },
-    { id: 'vorrat', name: 'Nudeln, Konserven & Backen', alt: ['vorrat'] },
+    { id: 'vorrat', name: 'Nudeln, Reis & Konserven', alt: ['vorrat'] },
+    { id: 'sossen', name: 'Soßen, Öl & Gewürze', alt: ['sossen'] },
+    { id: 'backen', name: 'Backen', alt: ['backen'] },
     { id: 'suess', name: 'Süßes & Snacks', alt: ['suessig'] },
     { id: 'getraenke', name: 'Getränke', alt: ['getraenke'] },
     { id: 'tiefkuehl', name: 'Tiefkühl', alt: ['tiefkuehl'] },
@@ -19,13 +21,25 @@ export const ABTEILUNGEN = [
     { id: 'tier', name: 'Tierbedarf', alt: ['tier'] },
     { id: 'sonstiges', name: 'Sonstiges', alt: ['sonstiges'] }
 ];
-const ALT_ZU_ABTEILUNG = new Map(ABTEILUNGEN.flatMap(a => a.alt.map(k => [k, a.id])));
-const ABTEILUNG_IDS = new Set(ABTEILUNGEN.map(a => a.id));
+// Feinere Regale in der Drogerie. Im Supermarkt stehen sie zusammen unter „Pflege & Kosmetik“.
+export const PFLEGE_FEIN = [
+    { id: 'haare', name: 'Haare', alt: ['haare'] },
+    { id: 'gesicht', name: 'Gesicht & Make-up', alt: ['gesicht'] },
+    { id: 'koerper', name: 'Körper, Dusche & Hygiene', alt: ['koerper'] },
+    { id: 'zahn', name: 'Zähne', alt: ['zahn'] }
+];
+// Sammelgruppen, die es nur in der Anzeige einer Drogerie gibt
+const DROGERIE_GRUPPEN = [{ id: 'lebensmittel', name: 'Lebensmittel & Snacks' }, { id: 'fehlt', name: 'Gibt es hier meist nicht' }];
+const ZU_LEBENSMITTEL = new Set(['fruehstueck', 'vorrat', 'sossen', 'backen', 'suess', 'getraenke']);
+const NICHT_IN_DROGERIE = new Set(['obstgemuese', 'brot', 'fleisch', 'kuehl', 'tiefkuehl']);
+const ALLE = [...ABTEILUNGEN, ...PFLEGE_FEIN];
+const ALT_ZU_ABTEILUNG = new Map(ALLE.flatMap(a => a.alt.map(k => [k, a.id])));
+const ABTEILUNG_IDS = new Set(ALLE.map(a => a.id));
 
 // Kennung, die gespeichert wird. Die alten Namen bleiben, damit ältere App-Versionen sie verstehen.
 export function speicherKategorie(abteilung, name = '') {
     if (abteilung === 'obstgemuese') return istObst(name) ? 'obst' : 'gemuese';
-    return ABTEILUNGEN.find(a => a.id === abteilung)?.alt[0] || abteilung;
+    return ALLE.find(a => a.id === abteilung)?.alt[0] || abteilung;
 }
 
 // ===== WÖRTER =====
@@ -35,14 +49,20 @@ const WOERTER = {
     obstgemuese: OBST + ' ' + 'gemuse tomate gurke paprika zwiebel fruhlingszwiebel schalotte knoblauch karotte mohre mohrrube zucchini aubergine brokkoli blumenkohl spinat salat salatkopf kopfsalat eisbergsalat eisberg romana feldsalat rucola endivie radicchio chicoree sellerie lauch porree kohl rotkohl weisskohl spitzkohl rosenkohl wirsing grunkohl chinakohl pak choi erbsenschote zuckerschote bohnen maiskolben kartoffel susskartoffel rube kohlrabi radieschen rettich bete champignon pilz pfifferling steinpilz seitling shiitake ingwer chili chilischote peperoni fenchel spargel artischocke mangold sprossen pastinake kurbis hokkaido schnittlauch petersilie basilikum minze thymian rosmarin salbei dill koriander krauter suppengrun suppengemuse kresse kurkuma meerrettich steckrube topinambur okra blumen blumenstrauss tulpen rosen schnittblumen topfpflanze salatmix smoothiebowl kastanien maronen maroni walnusse',
     brot: 'brot brotchen baguette ciabatta toast toastbrot toastbrotchen brezel laugenstange laugenbrezel laugengeback croissant weckchen weck semmel schrippe fladenbrot pita wrap tortillas wraps burgerbrotchen bagel hefezopf zopf rosinenbrotchen backwaren kuchen torte berliner krapfen donut muffin streuselkuchen teilchen plunder brioche stuten milchbrotchen hotdogbrotchen naan focaccia brotscheiben pumpernickel apfeltasche puddingbrezel kreppel quarkballchen stollen christstollen',
     fleisch: 'fleisch hackfleisch hack gehacktes mett tatar gulasch schnitzel steak filet braten rouladen roulade kotelett kassler rippchen spareribs huhn hahnchen hahnchenbrust hahnchenschenkel hahnchenflugel pute putenbrust putenschnitzel ente gans gansekeule lamm rind schwein kalb wild wurst wurstchen bratwurst bockwurst wiener weisswurst leberwurst leberkase fleischkase salami schinken lyoner mortadella aufschnitt speck bacon chorizo cabanossi landjager mettwurst teewurst blutwurst pastete fisch lachs raucherlachs forelle thunfischsteak kabeljau seelachsfilet garnelen shrimps matjes hering muscheln sushi krabben scampi dorade zander makrele frikadelle frikadellen buletten fleischballchen cevapcici nuggets doner gyros grillfleisch tofu raucher tofuwurst vegetarische veggie falafel serrano parma prosciutto carpaccio suppenhuhn suppenfleisch beinscheibe tafelspitz grillwurst krakauer debreziner rostbratwurst',
-    kuehl: 'milch vollmilch frischmilch hmilch hafermilch haferdrink mandelmilch mandeldrink sojamilch sojadrink reismilch buttermilch butter margarine rama lurpak kerrygold kase schnittkase reibekase streukase gouda emmentaler edamer tilsiter appenzeller gruyere bergkase brie camembert gorgonzola roquefort feta hirtenkase schafskase ziegenkase mozzarella burrata ricotta mascarpone parmesan pecorino raclette raclettekase fondue frischkase philadelphia huttenkase kornigerfrischkase schmelzkase scheibenkase halloumi grillkase joghurt jogurt yoghurt skyr quark magerquark topfen sahne schlagsahne schmand creme-fraiche fraiche creme-double saurerahm kefir ayran molke pudding milchreis grutze actimel fruchtzwerge ei eier hefe frischhefe blatterteig pizzateig hefeteig flammkuchenteig murbeteig kuchenteig teigrolle tortellini gnocchi maultaschen schupfnudeln spatzle tzatziki hummus krautersalat krautsalat kartoffelsalat nudelsalat fleischsalat eiersalat feinkostsalat krauterbutter cremefine rahm obazda aioli paula monte',
+    kuehl: 'milch vollmilch frischmilch hmilch hafermilch haferdrink mandelmilch mandeldrink sojamilch sojadrink reismilch buttermilch butter margarine rama lurpak kerrygold kase schnittkase reibekase streukase gouda emmentaler edamer tilsiter appenzeller gruyere bergkase brie camembert gorgonzola roquefort feta hirtenkase schafskase ziegenkase mozzarella burrata ricotta mascarpone parmesan pecorino raclette raclettekase fondue frischkase philadelphia huttenkase kornigerfrischkase schmelzkase scheibenkase halloumi grillkase joghurt jogurt yoghurt skyr quark magerquark topfen sahne schlagsahne schmand creme-fraiche fraiche creme-double saurerahm kefir ayran molke pudding milchreis grutze actimel fruchtzwerge ei eier hefe frischhefe blatterteig pizzateig hefeteig flammkuchenteig murbeteig kuchenteig teigrolle tortellini gnocchi maultaschen schupfnudeln spatzle tzatziki hummus krautersalat krautsalat kartoffelsalat nudelsalat fleischsalat eiersalat feinkostsalat krauterbutter cremefine rahm obazda paula monte',
     fruehstueck: 'kaffee kaffeebohnen kaffeepads kaffeekapseln kaffeepulver espresso cappuccino pads kapseln nespresso senseo dolcegusto filterkaffee tee teebeutel krautertee fruchtetee kamillentee pfefferminztee grunertee schwarztee ingwertee eistee-pulver kakao kakaopulver kaba nesquik ovomaltine musli cornflakes cerealien haferflocken cerealie porridge granola fruhstucksflocken smacks cheerios crunchy marmelade konfiture gelee honig nutella nussnougatcreme schokocreme erdnussbutter erdnussmus mandelmus aufstrich brotaufstrich ahornsirup zuckerrubensirup rubensirup knackebrot zwieback kondensmilch kaffeesahne kaffeemilch kaffeeweisser sussstoff kaffeefilter filtertuten reiswaffel',
-    vorrat: 'nudel pasta spaghetti penne fusilli rigatoni farfalle lasagneplatten lasagneblatter tagliatelle makkaroni spirelli reis basmati jasminreis risotto couscous bulgur quinoa hirse polenta linsen kichererbsen kidneybohnen bohnenkonserve dosentomaten tomatenmark passata tomatensauce tomatensosse pastasauce pesto sauce sosse ketchup mayonnaise mayo senf remoulade sojasauce sojasosse worcestersauce tabasco sriracha grillsauce barbecuesauce ol olivenol sonnenblumenol rapsol sesamol kokosol essig balsamico salz pfeffer gewurz gewurze paprikapulver currypulver curry kurkumapulver zimt muskat oregano kummel bruhe gemusebruhe huhnerbruhe bruhwurfel suppe tutensuppe dosensuppe eintopf ravioli konserve konserven dose thunfisch sardinen mais erbsen gurken-glas essiggurken gewurzgurken cornichons oliven kapern sauerkraut rotkraut apfelmus kompott kokosmilch mehl weizenmehl dinkelmehl zucker puderzucker rohrzucker vanillezucker gelierzucker backpulver natron starke speisestarke puddingpulver gotterspeise gelatine schokotropfchen streusel zuckerstreusel kuvertüre kuverture backaroma rosinen mandeln haselnusse nusse gemahlene kokosraspel sesam leinsamen chiasamen sonnenblumenkerne kurbiskerne pinienkerne semmelbrosel paniermehl grieß griess tortillas-taco tacos ramen instantnudeln glasnudeln mienudeln wokgemuse fertiggericht kartoffelpuree puree klosse knodel semmelknodel backmischung tortenguss sirup zitronensaft bratensosse sossenbinder croutons rostzwiebeln trockenhefe agavendicksaft proteinpulver eiweisspulver',
+    vorrat: 'nudel pasta spaghetti penne fusilli rigatoni farfalle lasagneplatten lasagneblatter tagliatelle makkaroni spirelli reis basmati jasminreis risotto couscous bulgur quinoa hirse polenta linsen kichererbsen kidneybohnen bohnenkonserve dosentomaten tomatenmark suppe tutensuppe dosensuppe eintopf ravioli konserve konserven dose thunfisch sardinen mais erbsen gurken-glas essiggurken gewurzgurken cornichons oliven kapern sauerkraut rotkraut apfelmus kompott kokosmilch grieß griess tortillas-taco tacos ramen instantnudeln glasnudeln mienudeln wokgemuse fertiggericht kartoffelpuree puree klosse knodel semmelknodel proteinpulver eiweisspulver tacoshells tacoschalen taco burrito enchilada fajita jackfruit nori reisnudeln reispapier fajitakit antipasti artischockenherzen bambussprossen',
+    sossen: 'passata tomatensauce tomatensosse pastasauce pesto sauce sosse ketchup mayonnaise mayo senf remoulade sojasauce sojasosse worcestersauce tabasco sriracha grillsauce barbecuesauce ol olivenol sonnenblumenol rapsol sesamol kokosol essig balsamico salz pfeffer gewurz gewurze paprikapulver currypulver curry kurkumapulver zimt muskat oregano kummel bruhe gemusebruhe huhnerbruhe bruhwurfel sirup zitronensaft bratensosse sossenbinder croutons rostzwiebeln dip salsa salsasauce tacosauce tacososse guacamole kasesauce dressing salatdressing salatsosse salatsauce vinaigrette hollandaise aioli bbq burgersauce currysauce susssauersauce teriyaki teriyakisauce hoisin austernsauce fischsauce harissa sambal oelek chilisauce chiliflocken chilipulver mole relish chutney tomatenketchup curryketchup cocktailsauce knoblauchsauce sahnesauce bechamel miso wasabi tahini tahin knoblauchpulver zwiebelpulver lorbeer nelken anis kardamom majoran cayennepfeffer brathahnchengewurz tacogewurz gewurzmischung fond bouillon tomatenpesto sossenpulver',
+    backen: 'mehl weizenmehl dinkelmehl zucker puderzucker rohrzucker vanillezucker gelierzucker backpulver natron starke speisestarke puddingpulver gotterspeise gelatine schokotropfchen streusel zuckerstreusel kuvertüre kuverture backaroma rosinen mandeln haselnusse nusse gemahlene kokosraspel sesam leinsamen chiasamen sonnenblumenkerne kurbiskerne pinienkerne semmelbrosel paniermehl backmischung tortenguss trockenhefe agavendicksaft backzutaten mandelblattchen mandelstifte kakaonibs vanilleschote vanilleextrakt lebensmittelfarbe marzipanrohmasse backoblaten oblaten muffinformchen puddingpulver kokosmehl mandelmehl grieszucker',
     suess: 'schokolade schoko schoki tafel praline pralinen konfekt truffel riegel mars snickers twix bounty milkyway kitkat lion hanuta duplo raffaello rocher toffifee merci celebrations kinderriegel kinderschokolade kinderbueno uberraschungsei uberraschungseier schokobons smarties maltesers m&ms rittersport toblerone lindt milka gummibarchen haribo trolli maoam nimm2 fruchtgummi lakritz weingummi brausebonbon bonbon lutscher karamell toffee mentos tictac kaugummi kaugummis kekse keks cookie platzchen waffel butterkeks oreo prinzenrolle spekulatius zimtsterne lebkuchen dominosteine makronen amaretti cantuccini loffelbiskuit chips pringles kartoffelchips tortillachips nachos doritos flips erdnussflips erdnusse salzstangen cracker salzbrezeln popcorn studentenfutter nussmix cashewkerne cashews pistazien knabberzeug snack snacks musliriegel proteinriegel eiweissriegel knoppers balisto pickup schokohase schokoladenhase weihnachtsmann osterei ostereier marshmallow marzipan nougat adventskalender sussigkeit sussigkeiten sussigkeiten naschzeug fruchtschnitte',
     getraenke: 'wasser mineralwasser sprudel stilleswasser saft apfelsaft orangensaft osaft multivitaminsaft traubensaft tomatensaft schorle apfelschorle limo limonade cola pepsi fanta sprite mezzomix spezi eistee energydrink energy redbull monster bier radler weizen weizenbier pils pilsener alkoholfreies wein rotwein weisswein rosewein roseweine sekt prosecco champagner aperol gin wodka rum whisky likor schnaps korn gluhwein smoothie getranke getrank drink tonic gingerale bitterlemon malzbier karamalz isodrink bionade saftschorle nektar cider apfelwein ebbelwoi bier-kasten kasten wasserkasten kombucha durstloscher caprisun',
     tiefkuehl: 'tiefkuhl tiefkuhlpizza tiefgekuhlt tk gefroren pizza eis speiseeis eiscreme vanilleeis schokoeis schokoladeneis erdbeereis wassereis stieleis softeis eiswurfel magnum cornetto solero calippo langnese cremissimo pommes pommesfrites kroketten wedges rostitaler rosti fischstabchen rahmspinat blubb iglo wagnerpizza oetkerpizza fruhlingsrollen lasagne schlemmerfilet kartoffelpuffer eistorte sorbet ofenkase baguettes flammkuchen backfisch crushedice',
     haushalt: 'waschmittel vollwaschmittel colorwaschmittel feinwaschmittel weichspuler fleckenentferner fleckensalz bleiche spulmittel spuli geschirrspulmittel spulmaschinentabs tabs geschirrtabs spulmaschinensalz spulmaschinenpulver klarspuler entkalker rohrreiniger abflussreiniger reiniger putzmittel allzweckreiniger badreiniger wcreiniger toilettenreiniger glasreiniger fensterreiniger kuchenreiniger backofenreiniger bodenreiniger essigreiniger zitronenreiniger scheuermilch desinfektionsmittel desinfektionsspray hygienespuler toilettenpapier klopapier kuchenpapier kuchenrolle zewa serviette servietten mullbeutel mullsack mullsacke mulltute mulltuten biobeutel biomullbeutel gefrierbeutel ziploc frischhaltefolie alufolie backpapier butterbrotpapier brotpapier schwamm spulschwamm lappen spullappen putzlappen mikrofasertuch putztuch staubtuch spulburste besen kehrblech wischmopp mopp staubsaugerbeutel lufterfrischer raumduft duftkerze kerze kerzen teelicht teelichter batterie batterien knopfzelle akku ladekabel gluhbirne lampe leuchtmittel streichholz streichholzer feuerzeug klebeband tesa tesafilm paketband briefumschlag briefmarken kugelschreiber stift stifte bleistift schreibblock heft schulheft collegeblock geschenkpapier geschenkband karte geburtstagskarte grillkohle holzkohle grillanzunder anzunder bioethanol alcohol pinsel farbe schrauben nagel dubel kleber sekundenkleber trinkhalme zahnstocher einweggeschirr pappteller haushaltshandschuhe gummihandschuhe wascheklammern backformchen muffinformchen klobursten kloburste wcstein wcsteine duftspuler blumenerde dunger handfeger eimer spule imprägnierspray schuhcreme',
-    pflege: 'shampoo haarshampoo conditioner spulung haarkur haaröl haarol haarspray haargel haarwachs haarfarbe tonung trockenshampoo duschgel duschcreme badesalz schaumbad badezusatz badekugel bodylotion korperlotion korpercreme handcreme fusscreme seife flussigseife handseife gesichtscreme tagescreme nachtcreme augencreme gesichtsmaske serum toner mizellenwasser waschgel gesichtswasser peeling abschminktucher abschminkpads makeupentferner makeup foundation concealer puder rouge highlighter bronzer primer lippenstift lipgloss lippenpflege labello lippenbalsam mascara wimperntusche eyeliner kajal lidschatten nagellack nagellackentferner nagelfeile sonnencreme sonnenschutz aftersun selbstbrauner deo deodorant deoroller deospray parfum aftershave rasierschaum rasiergel rasierer rasierklinge rasierklingen epilierer enthaarungscreme zahnpasta zahncreme zahnburste zahnbursten zahnseide mundspulung mundwasser zahnreinigung interdentalbursten wattestabchen wattepads watte tampon tampons binde binden slipeinlage slipeinlagen damenbinden creme nivea dove garnier loreal maybelline essence catrice isana balea alverde weleda cerave neutrogena eucerin palmolive pantene schwarzkopf gillette wilkinson colgate elmex haargummi haargummis haarklammern haarburste kamm taschentuch taschentucher tempos tempo feuchttucher-gesicht kosmetiktucher kosmetik schminke pinzette nagelschere kondome gleitgel',
+    haare: 'shampoo haarshampoo conditioner spulung haarkur haaröl haarol haarspray haargel haarwachs haarfarbe tonung trockenshampoo enthaarungscreme pantene schwarzkopf haargummi haargummis haarklammern haarburste kamm haarmaske haarschaum schaumfestiger haarreif haarspange zopfgummi glatteisen lockenstab haarserum haarpuder',
+    gesicht: 'gesichtscreme tagescreme nachtcreme augencreme gesichtsmaske serum toner mizellenwasser waschgel gesichtswasser peeling abschminktucher abschminkpads makeupentferner makeup foundation concealer puder rouge highlighter bronzer primer lippenstift lipgloss lippenpflege labello lippenbalsam mascara wimperntusche eyeliner kajal lidschatten nagellack nagellackentferner wattepads loreal maybelline essence catrice cerave feuchttucher-gesicht schminke pinzette augenbrauenstift wimpernzange feuchtigkeitscreme bbcream fixierspray settingspray lipliner nagelol kunstliche wimpern makeupschwamm pinselset tuchmaske gesichtsol reinigungsschaum micellar wimpernserum',
+    koerper: 'duschgel duschcreme badesalz schaumbad badezusatz badekugel bodylotion korperlotion korpercreme handcreme fusscreme seife flussigseife handseife nagelfeile sonnencreme sonnenschutz aftersun selbstbrauner deo deodorant deoroller deospray parfum aftershave rasierschaum rasiergel rasierer rasierklinge rasierklingen epilierer wattestabchen watte tampon tampons binde binden slipeinlage slipeinlagen damenbinden creme nivea dove garnier isana balea alverde weleda neutrogena eucerin palmolive gillette wilkinson taschentuch taschentucher tempos tempo kosmetiktucher nagelschere kondome gleitgel eaudetoilette eaudeparfum bodyspray bodybutter korperol massageol waschlappen intimwaschlotion periodenunterwasche menstruationstasse hygienespray handdesinfektion fussbad hornhautraspel toilettentuchlein',
+    zahn: 'zahnpasta zahncreme zahnburste zahnbursten zahnseide mundspulung mundwasser zahnreinigung interdentalbursten colgate elmex zahnburstenkopfe aufsteckbursten zungenreiniger prothesenreiniger odolmed3 meridol sensodyne blendamed dentalfloss',
+    pflege: 'kosmetik kosmetikartikel drogerieartikel',
     gesundheit: 'pflaster verband wundsalbe wundgel desinfektion schmerztabletten ibuprofen paracetamol aspirin nasenspray hustensaft hustenbonbon hustenbonbons halstabletten lutschtabletten vitamine vitamin vitaminc magnesium zink eisentabletten brausetabletten nahrungserganzung tabletten medikament medikamente salbe voltaren fieberthermometer kuhlpad warmepflaster warmflasche kontaktlinsenflussigkeit kontaktlinsen augentropfen ohrstopsel abfuhrmittel erkaltungsbad erkaltungstee kreatin omega3 elektrolyte',
     baby: 'windel windeln pampers feuchttucher feuchtetucher babybrei brei glaschen babynahrung babymilch premilch folgemilch schnuller babyol babypuder babyshampoo wundcreme stilleinlagen flaschchen lätzchen babyflasche',
     tier: 'katzenfutter hundefutter futter nassfutter trockenfutter tierfutter vogelfutter fischfutter katzenstreu streu leckerli hundeleckerli kauknochen katzenmilch heu einstreu hasenfutter kaninchenfutter hamsterfutter meisenknodel kotbeutel whiskas felix sheba pedigree'
@@ -116,7 +136,7 @@ export function erkenneAbteilung(name) {
     const merke = (abt, punkte) => { if (!best || punkte > best.punkte) best = { abt, punkte }; };
     for (const [w, pos] of kandidaten) {
         if (EXAKT.has(w)) merke(EXAKT.get(w), 1000 + w.length * 3 + pos);
-        else if (STAMM.has(stamm(w))) merke(STAMM.get(stamm(w)), 900 + w.length * 3 + pos);
+        else if (STAMM.has(stamm(w))) merke(STAMM.get(stamm(w)), 985 + w.length * 3 + pos);
         else {
             // Letztes Glied zählt: „Hackfleisch“, „Olivenöl“, „Vanilleeis“
             const s = stamm(w);
@@ -131,6 +151,11 @@ export function erkenneAbteilung(name) {
     }
     return best ? { id: best.abt, sicher: true } : { id: 'sonstiges', sicher: false };
 }
+/** Steht der ganze Name so in der Wortliste? Dann muss die KI nicht gefragt werden. */
+export function genauBekannt(name) {
+    const t = falten(name).split(/[^a-z0-9&]+/).filter(w => w && !NEBENWOERTER.has(w) && !/^\d+$/.test(w)), w = t.join('');
+    return !!w && t.length < 3 && (EXAKT.has(w) || (t.length === 1 && STAMM.has(stamm(w))));
+}
 
 const GLEICHER_NAME = {
     getraenke: ['getranke', 'getrank', 'trinken'], obstgemuese: ['obst', 'gemuse', 'obst & gemuse', 'obst und gemuse'],
@@ -138,7 +163,7 @@ const GLEICHER_NAME = {
     kuehl: ['milchprodukte', 'kuhlregal', 'kase'], tiefkuehl: ['tiefkuhl', 'tk', 'tiefkuhlprodukte', 'gefrorenes'],
     suess: ['sussigkeiten', 'susses', 'snacks'], haushalt: ['haushalt', 'putzmittel'], pflege: ['kosmetik', 'pflege', 'drogerie'],
     tier: ['tier', 'tiere', 'tierfutter', 'tierbedarf'], baby: ['baby'], gesundheit: ['gesundheit', 'apotheke', 'medikamente'],
-    fruehstueck: ['fruhstuck', 'kaffee & tee'], vorrat: ['vorrat', 'konserven', 'nudeln', 'backen', 'gewurze'], sonstiges: ['sonstiges']
+    fruehstueck: ['fruhstuck', 'kaffee & tee'], vorrat: ['vorrat', 'konserven', 'nudeln'], sossen: ['sossen', 'gewurze', 'saucen'], backen: ['backen', 'backzutaten'], sonstiges: ['sonstiges']
 };
 function abteilungFuerEigene(cat) {
     const n = falten(cat.name).trim();
@@ -147,9 +172,9 @@ function abteilungFuerEigene(cat) {
 
 /**
  * Abteilung eines gespeicherten Produkts. Nur für die Anzeige, es wird nichts umgeschrieben.
- * Reihenfolge: eigene Kategorie → von Hand gewählt → gemerkte Wahl → Name → alte Kategorie.
+ * Reihenfolge: eigene Kategorie → von Hand gewählt → gemerkte Wahl → bekanntes Wort → KI → ähnliches Wort → alte Kategorie.
  */
-export function abteilungVon(produkt, { eigene = [], gemerkt = {} } = {}) {
+export function abteilungVon(produkt, { eigene = [], gemerkt = {}, ki = {} } = {}) {
     const kat = produkt.category || 'sonstiges';
     const eigeneKat = eigene.find(c => c.id === kat);
     if (eigeneKat) return abteilungFuerEigene(eigeneKat) || eigeneKat.id;
@@ -161,6 +186,8 @@ export function abteilungVon(produkt, { eigene = [], gemerkt = {} } = {}) {
         if (e) return abteilungFuerEigene(e) || e.id;
         if (ALT_ZU_ABTEILUNG.has(merk)) return ALT_ZU_ABTEILUNG.get(merk);
     }
+    const vonKi = ki[merkSchluessel(produkt.name)];
+    if (ABTEILUNG_IDS.has(vonKi) && vonKi !== 'sonstiges' && !genauBekannt(produkt.name)) return vonKi;
     const erkannt = erkenneAbteilung(produkt.name);
     return erkannt.sicher ? erkannt.id : alsAbteilung;
 }
@@ -170,19 +197,26 @@ export function merkSchluessel(name) {
 }
 
 export function abteilungName(id, eigene = []) {
-    return ABTEILUNGEN.find(a => a.id === id)?.name || eigene.find(c => c.id === id)?.name || 'Sonstiges';
+    return [...ALLE, ...DROGERIE_GRUPPEN].find(a => a.id === id)?.name || eigene.find(c => c.id === id)?.name || 'Sonstiges';
 }
 
 // ===== LÄDEN UND LAUFWEGE =====
 // Typischer Weg vom Eingang zur Kasse. Jede Filiale kann anders sein, deshalb lernt die App mit.
 // Grundlage: Kaufland-Presse (Aufbau einer Filiale), Marktplan Marktkauf, Storechecks der
 // Lebensmittel Zeitung (Lidl, Aldi, Rewe), Berichte der Lebensmittel Praxis (Rewe).
-const WEG_SUPERMARKT = ['obstgemuese', 'brot', 'fleisch', 'kuehl', 'fruehstueck', 'vorrat', 'baby', 'pflege', 'gesundheit', 'haushalt', 'tier', 'tiefkuehl', 'suess', 'getraenke'];
-const WEG_LIDL = ['obstgemuese', 'brot', 'kuehl', 'fleisch', 'fruehstueck', 'vorrat', 'suess', 'getraenke', 'baby', 'pflege', 'gesundheit', 'haushalt', 'tier', 'tiefkuehl'];
-const WEG_ALDI = ['obstgemuese', 'brot', 'fruehstueck', 'vorrat', 'suess', 'getraenke', 'fleisch', 'kuehl', 'tiefkuehl', 'baby', 'pflege', 'gesundheit', 'haushalt', 'tier'];
-const WEG_KAUFLAND = ['obstgemuese', 'brot', 'fruehstueck', 'vorrat', 'suess', 'fleisch', 'kuehl', 'tiefkuehl', 'baby', 'pflege', 'gesundheit', 'haushalt', 'tier', 'getraenke'];
-const WEG_EDEKA = ['obstgemuese', 'brot', 'fruehstueck', 'fleisch', 'kuehl', 'vorrat', 'suess', 'baby', 'pflege', 'gesundheit', 'tier', 'haushalt', 'tiefkuehl', 'getraenke'];
-const WEG_DROGERIE = ['pflege', 'gesundheit', 'fruehstueck', 'suess', 'vorrat', 'getraenke', 'haushalt', 'baby', 'tier', 'obstgemuese', 'brot', 'fleisch', 'kuehl', 'tiefkuehl'];
+const HAUSHALT = ['baby', 'pflege', 'gesundheit', 'haushalt', 'tier'];
+const WEG_SUPERMARKT = ['obstgemuese', 'brot', 'fleisch', 'kuehl', 'fruehstueck', 'backen', 'vorrat', 'sossen', ...HAUSHALT, 'tiefkuehl', 'suess', 'getraenke'];
+// Lidl: Obst und Backshop vorn, Kühlung im ersten Gang, Tiefkühl kurz vor der Kasse (sagt Lidl selbst)
+const WEG_LIDL = ['obstgemuese', 'brot', 'kuehl', 'fleisch', 'fruehstueck', 'backen', 'vorrat', 'sossen', 'suess', 'getraenke', ...HAUSHALT, 'tiefkuehl'];
+// Aldi Süd: Obst am Eingang, direkt daneben Fleisch und Fisch gekühlt, dann Frühstück und Brot
+const WEG_ALDI = ['obstgemuese', 'fleisch', 'brot', 'fruehstueck', 'backen', 'vorrat', 'sossen', 'suess', 'getraenke', 'kuehl', 'tiefkuehl', ...HAUSHALT];
+// Penny: Süßwaren direkt nach dem Obst, Kühlung am anderen Ende, Tiefkühl vor den Kassen
+const WEG_PENNY = ['obstgemuese', 'brot', 'suess', 'fruehstueck', 'backen', 'vorrat', 'sossen', 'getraenke', ...HAUSHALT, 'fleisch', 'kuehl', 'tiefkuehl'];
+const WEG_NETTO = ['obstgemuese', 'brot', 'fleisch', 'kuehl', 'fruehstueck', 'backen', 'vorrat', 'sossen', 'suess', ...HAUSHALT, 'tiefkuehl', 'getraenke'];
+const WEG_KAUFLAND = ['obstgemuese', 'brot', 'fruehstueck', 'backen', 'vorrat', 'sossen', 'suess', 'fleisch', 'kuehl', 'tiefkuehl', ...HAUSHALT, 'getraenke'];
+const WEG_EDEKA = ['obstgemuese', 'brot', 'fruehstueck', 'fleisch', 'kuehl', 'backen', 'vorrat', 'sossen', 'suess', 'baby', 'pflege', 'gesundheit', 'tier', 'haushalt', 'tiefkuehl', 'getraenke'];
+// Drogerien veröffentlichen keinen Lageplan. Üblich: Haare und Kosmetik vorn, Haushalt und Baby hinten.
+const WEG_DROGERIE = ['haare', 'gesicht', 'koerper', 'pflege', 'zahn', 'gesundheit', 'lebensmittel', 'haushalt', 'tier', 'baby'];
 
 export const LAEDEN = [
     { id: 'rewe', name: 'Rewe', weg: WEG_SUPERMARKT },
@@ -190,22 +224,36 @@ export const LAEDEN = [
     { id: 'aldi', name: 'Aldi', weg: WEG_ALDI },
     { id: 'edeka', name: 'Edeka', weg: WEG_EDEKA },
     { id: 'kaufland', name: 'Kaufland', weg: WEG_KAUFLAND },
-    { id: 'penny', name: 'Penny', weg: WEG_LIDL },
-    { id: 'netto', name: 'Netto', weg: WEG_LIDL },
+    { id: 'penny', name: 'Penny', weg: WEG_PENNY },
+    { id: 'netto', name: 'Netto', weg: WEG_NETTO },
     { id: 'tegut', name: 'tegut', weg: WEG_SUPERMARKT },
-    { id: 'dm', name: 'dm', weg: WEG_DROGERIE },
-    { id: 'rossmann', name: 'Rossmann', weg: WEG_DROGERIE },
-    { id: 'mueller', name: 'Müller', weg: WEG_DROGERIE },
+    { id: 'dm', name: 'dm', weg: WEG_DROGERIE, drogerie: true },
+    { id: 'rossmann', name: 'Rossmann', weg: WEG_DROGERIE, drogerie: true },
+    { id: 'mueller', name: 'Müller', weg: WEG_DROGERIE, drogerie: true },
     { id: 'anderer', name: 'Anderer Laden', weg: WEG_SUPERMARKT }
 ];
 export const STANDARD_WEG = WEG_SUPERMARKT;
+export const istDrogerie = laden => !!LAEDEN.find(l => l.id === laden)?.drogerie;
+/** Heißt die Liste wie ein Laden („dm“, „Einkauf Rewe“)? */
+export function ladenAusName(name) {
+    const w = falten(name).split(/[^a-z0-9]+/);
+    return LAEDEN.find(l => l.id !== 'anderer' && w.includes(falten(l.name)))?.id || null;
+}
+/** Unter welcher Überschrift steht eine Abteilung in diesem Laden? */
+export function gruppeIn(laden, id) {
+    if (!istDrogerie(laden)) return PFLEGE_FEIN.some(a => a.id === id) ? 'pflege' : id;
+    return ZU_LEBENSMITTEL.has(id) ? 'lebensmittel' : NICHT_IN_DROGERIE.has(id) ? 'fehlt' : id;
+}
+/** Abteilungen, die man in diesem Laden von Hand wählen kann */
+export const auswahlIn = laden => (istDrogerie(laden) ? [...PFLEGE_FEIN, ...ABTEILUNGEN.filter(a => a.id !== 'pflege')] : ABTEILUNGEN);
 
 /** Vollständige Reihenfolge: gelernter Weg, dann typischer Weg, eigene Abteilungen, „Sonstiges“ zuletzt. */
 export function wegFuer(ladenId, { gelernt = null, eigene = [] } = {}) {
     const typisch = LAEDEN.find(l => l.id === ladenId)?.weg || STANDARD_WEG;
     const eigeneIds = eigene.filter(c => !abteilungFuerEigene(c)).map(c => c.id);
-    const gueltig = new Set([...typisch, ...eigeneIds, 'sonstiges']);
-    const basis = [...typisch, ...eigeneIds, 'sonstiges'];
+    const ende = istDrogerie(ladenId) ? ['sonstiges', 'fehlt'] : ['sonstiges'];
+    const gueltig = new Set([...typisch, ...eigeneIds, ...ende]);
+    const basis = [...typisch, ...eigeneIds, ...ende];
     if (!Array.isArray(gelernt) || !gelernt.length) return basis;
     const weg = [...new Set(gelernt.filter(id => gueltig.has(id)))];
     // Fehlendes an der Stelle einfügen, an der es im typischen Weg steht
@@ -223,7 +271,7 @@ export function wegFuer(ladenId, { gelernt = null, eigene = [] } = {}) {
  * Verändert nur die Abteilungen, die wirklich besucht wurden; der Rest behält seinen Platz.
  */
 export function lerneWeg(bisher, besucht) {
-    const folge = [...new Set(besucht)].filter(id => bisher.includes(id) && id !== 'sonstiges');
+    const folge = [...new Set(besucht)].filter(id => bisher.includes(id) && !['sonstiges', 'fehlt'].includes(id));
     if (folge.length < 3) return null;
     const plaetze = folge.map(id => bisher.indexOf(id)).sort((a, b) => a - b);
     const neu = [...bisher];

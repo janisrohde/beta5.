@@ -5,11 +5,11 @@ import {
     initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
     collection, doc, getDoc, getDocs, getDocFromServer, getDocsFromServer, waitForPendingWrites, terminate, setDoc, updateDoc, onSnapshot, query, where,
     serverTimestamp, enableNetwork, writeBatch, increment, deleteDoc
-} from './vendor/firebase.js?v=3.0.0';
-import { photoKey } from './photo-key.js?v=3.0.0';
-import { merkSchluessel } from './abteilungen.js?v=3.0.0';
+} from './vendor/firebase.js?v=3.1.0';
+import { photoKey } from './photo-key.js?v=3.1.0';
+import { merkSchluessel } from './abteilungen.js?v=3.1.0';
 
-export const VERSION = '3.0.0';
+export const VERSION = '3.1.0';
 export const PRODUKT_TAGE = 7;
 export const LISTEN_TAGE = 30;
 
@@ -51,7 +51,7 @@ if (await alteReste()) {
         const alt = initializeApp(EINSTELLUNG);
         try {
             const alteDb = mitSpeicher(alt);
-            resteWarten = !(await Promise.race([waitForPendingWrites(alteDb).then(() => true), new Promise(r => setTimeout(() => r(false), 8000))]));
+            resteWarten = !(await Promise.race([waitForPendingWrites(alteDb).then(() => true), new Promise(r => setTimeout(() => r(false), 4000))]));
             await terminate(alteDb);
         } catch (e) { console.warn('[Einkaufsliste] Umzug', e); }
         try { await deleteApp(alt); } catch (e) { /* schon weg */ }
@@ -268,6 +268,16 @@ export function merkeWeg(listId, laden, weg) {
     const eintrag = { weg: weg || [], at: Date.now() };
     listen = listen.map(l => (l.id === listId ? { ...l, laufwege: { ...(l.laufwege || {}), [laden]: eintrag } } : l));
     setDoc(doc(db, 'lists', listId), { laufwege: { [laden]: eintrag } }, { merge: true }).catch(gescheitert('Laufweg merken'));
+}
+/** Von der KI einsortierte Produkte, über alle Listen der Familie */
+export function kiAbteilungen() {
+    return Object.assign({}, Speicher.lies('ki_abteilungen', {}), ...listen.map(l => (l.kiAbteilungen && typeof l.kiAbteilungen === 'object' ? l.kiAbteilungen : {})));
+}
+export function merkeKI(listId, neu) {
+    if (!Object.keys(neu).length) return;
+    Speicher.schreib('ki_abteilungen', { ...Speicher.lies('ki_abteilungen', {}), ...neu });
+    listen = listen.map(l => (l.id === listId ? { ...l, kiAbteilungen: { ...(l.kiAbteilungen || {}), ...neu } } : l));
+    setDoc(doc(db, 'lists', listId), { kiAbteilungen: neu }, { merge: true }).catch(e => Protokoll.melde('KI-Abteilungen', e));
 }
 export function gemerkteAbteilungen() {
     return Object.assign({}, ...listen.map(l => (l.abteilungen && typeof l.abteilungen === 'object' ? l.abteilungen : {})));

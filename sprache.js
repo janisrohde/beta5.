@@ -1,22 +1,24 @@
 // Durchgehende Spracheingabe. Das Mikrofon bleibt offen, bis man „Fertig“ tippt.
-// Jede Sprechpause ergibt einen Abschnitt. Abschnitte warten in einer Schlange und werden
-// zusammengelegt, wenn der Server beschäftigt ist: Man kann immer weiterreden.
-import { verstehe, istErfunden } from './verstehen.js?v=3.0.0';
+// Alles zwischen Antippen und „Fertig“ ist EIN Gespräch: Jeder Satz wird zusammen mit allem davor
+// verstanden und ergibt einen Entwurf. Bei „Fertig“ wird die ganze Aufnahme noch einmal im Zusammenhang
+// gehört. Erst dieses Ergebnis kommt auf die Liste.
+import { verstehe, findeAufListe } from './verstehen.js?v=3.1.0';
 
 export const SERVER = 'https://einkaufsliste-sprache.janis-rohde.workers.dev';
 const RATE = 16000;
-const PAUSE_MS = 750;          // so lange still = Satz zu Ende
+const PAUSE_MS = 900;          // so lange still = Satz zu Ende
 const MAX_SATZ_S = 12;
 const MAX_SENDEN_S = 15;       // kleine Pakete: der Gratis-Server hat wenig Rechenzeit
-const MAX_WARTEND_S = 240;
+const GANZ_S = 45;             // so lange Gespräche hört der Server am Ende noch einmal am Stück
 const STILLE_AUS_MS = 60000;   // eine Minute nichts gehört: Mikrofon aus
 
 let o = null;                  // Anbindung an die App
 let an = false, startet = false, motor = 'ton';
 let strom = null, ctx = null, knoten = null, quelle = null;
-let schlange = [];             // {id, ton: Int16Array, ziel: Listen-ID, at}
+// Gespräch: {id, ziel, at, text, zu, weg: [Namen], ja: [Einträge], saetze: [{id, ton, da}], entwurf, mal}
+let gespraeche = [], jetzt = null;
 let lauf = 0, letzterBlock = 0, wache = null;
-let sendet = false, naechster = 0, fehlversuche = 0, uhr = null, abstand = null;
+let sendet = false, naechster = 0, fehlversuche = 0, uhr = null;
 let erkenner = null;
 let letzterLaut = 0, stummSeit = 0;
 
@@ -40,22 +42,32 @@ function oeffneAblage() {
     return ablage;
 }
 const imSpeicher = async tun => { try { const d = await oeffneAblage(); if (d) tun(d.transaction('saetze', 'readwrite').objectStore('saetze')); } catch (e) { /* ohne Ablage weiter */ } };
+// Ohne die Aufnahmen: Text und Wünsche eines Gesprächs
+const merke = () => { try { localStorage.setItem('gespraeche_v3', JSON.stringify(gespraeche.map(({ saetze, entwurf, ...g }) => ({ ...g, da: saetze.filter(x => x.da).map(x => x.id) })))); } catch (e) { /* voll */ } };
 async function ladeAblage() {
     try {
+        const alte = (JSON.parse(localStorage.getItem('gespraeche_v3') || '[]') || []).filter(g => g?.id && g.ziel && Date.now() - g.at < 7 * 86400000).map(g => ({ weg: [], ja: [], text: '', ...g, zu: true, mal: 0, saetze: [] }));
         const d = await oeffneAblage();
-        if (!d) return;
-        const alle = await new Promise(ok => { const r = d.transaction('saetze').objectStore('saetze').getAll(); r.onsuccess = () => ok(r.result); r.onerror = () => ok([]); });
-        const gut = alle.filter(x => x.ton?.length && x.ziel && Date.now() - x.at < 7 * 86400000);
-        const alt = alle.filter(x => !gut.includes(x));
-        alt.forEach(x => imSpeicher(s => s.delete(x.id)));
-        if (alt.length) o.hinweis('Sehr alte Sprachaufnahmen konnte ich nicht mehr eintragen. Bitte prüfe die Liste.');
-        const da = new Set(schlange.map(x => x.id));
-        schlange = [...gut.filter(x => !da.has(x.id)).sort((a, b) => a.at - b.at), ...schlange];
-        if (schlange.length) { melde(); pumpe(); }
+        const alle = d ? await new Promise(ok => { const r = d.transaction('saetze').objectStore('saetze').getAll(); r.onsuccess = () => ok(r.result); r.onerror = () => ok([]); }) : [];
+        let alt = 0;
+        for (const x of alle.sort((a, b) => a.at - b.at)) {
+            if (gespraeche.some(g => g.saetze.some(y => y.id === x.id))) continue;
+            if (!x.ton?.length || !x.ziel || Date.now() - x.at > 7 * 86400000) { alt++; imSpeicher(s => s.delete(x.id)); continue; }
+            const gid = x.gid || 'alt-' + x.ziel;   // Version 3.0 kannte noch keine Gespräche
+            let g = alte.find(y => y.id === gid);
+            if (!g) { g = { id: gid, ziel: x.ziel, at: x.at, text: '', zu: true, weg: [], ja: [], saetze: [], mal: 0 }; alte.push(g); }
+            if (g.da?.includes(x.id)) x.da = true;
+            g.saetze.push(x);
+        }
+        if (alt) o.hinweis('Sehr alte Sprachaufnahmen konnte ich nicht mehr eintragen. Bitte prüfe die Liste.');
+        gespraeche = [...alte.filter(g => g.saetze.length || g.text || g.ja.length), ...gespraeche];
+        merke();
+        if (gespraeche.length) { melde(); pumpe(); }
     } catch (e) { /* ohne Ablage weiter */ }
 }
 export const laeuft = () => an || startet;
-export const wartet = () => schlange.length + (sendet ? 1 : 0);
+export const gespraech = () => jetzt?.id || null;
+export const wartet = () => gespraeche.filter(g => g !== jetzt || g.saetze.some(x => !x.da)).length;
 const melde = () => o.beiZustand({ an, startet, motor, wartend: wartet(), gestoert: fehlversuche > 0, online: navigator.onLine });
 
 const Erkennung = () => window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -63,7 +75,10 @@ const Erkennung = () => window.SpeechRecognition || window.webkitSpeechRecogniti
 export async function starte() {
     if (an || startet) return;
     const ich = ++lauf;
-    startet = true; melde();
+    startet = true;
+    jetzt = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, ziel: o.ziel(), at: Date.now(), text: '', zu: false, weg: [], ja: [], saetze: [], entwurf: null, mal: 0 };
+    gespraeche.push(jetzt);
+    melde();
     letzterLaut = Date.now();
     if (!navigator.mediaDevices?.getUserMedia || !(window.AudioContext || window.webkitAudioContext)) { startet = false; return starteBrowser(); }
     try {
@@ -84,11 +99,10 @@ export async function starte() {
         clearInterval(wache);
         wache = setInterval(wacheHalten, 1000);
         melde();
-        pruefeServer();
     } catch (e) {
         if (ich !== lauf) return;
         startet = false; an = false;
-        raeumeAuf(); melde();
+        beendeGespraech(); raeumeAuf(); melde();
         o.protokoll('Mikrofon', e);
         if (e?.name === 'NotAllowedError') o.hinweis('Das Mikrofon ist gesperrt. Tippe noch einmal darauf und wähle „Erlauben“. Sonst: Einstellungen → Apps → Safari → Mikrofon.');
         else if (e?.name === 'NotFoundError') o.hinweis('Kein Mikrofon gefunden.');
@@ -113,7 +127,7 @@ async function verbinde() {
     stumm.connect(ctx.destination);
     if (ctx.audioWorklet) {
         try {
-            await ctx.audioWorklet.addModule('aufnahme-worklet.js?v=3.0.0');
+            await ctx.audioWorklet.addModule('aufnahme-worklet.js?v=3.1.0');
             knoten = new AudioWorkletNode(ctx, 'aufnahme');
             knoten.port.onmessage = e => { if (an) { letzterBlock = Date.now(); schnitt?.nimm(e.data); } };
         } catch (e) { knoten = null; }
@@ -139,11 +153,12 @@ export function stoppe(grund = 'fertig') {
     clearInterval(wache);
     if (motor === 'ton' && an) { schnitt?.beende(); }
     an = false;
+    beendeGespraech();
     try { if (erkenner) { const e = erkenner; erkenner = null; e.onend = null; e.stop(); } } catch (e) { /* lief nicht */ }
     raeumeAuf();
     melde();
     if (grund === 'still') o.hinweis('Mikrofon aus, weil es still war. Zum Weiterreden antippen.');
-    if (grund === 'versteckt') o.hinweis('Mikrofon aus, weil die App zu war. Zum Weiterreden antippen.');
+    if (grund === 'versteckt') document.addEventListener('visibilitychange', () => setTimeout(() => { if (!laeuft()) o.hinweis('Mikrofon aus, weil die App zu war. Zum Weiterreden antippen.'); }, 700), { once: true });
     if (grund === 'unterbrochen') o.hinweis('Das Mikrofon wurde unterbrochen. Zum Weiterreden antippen.');
     pumpe();   // Was noch wartet, wird weiter eingetragen
 }
@@ -207,19 +222,38 @@ export function neuerSchnitt(rate, beiSatz = abschnitt, beiPegel = p => o?.beiPe
     };
 }
 
-const laengen = () => schlange.reduce((n, x) => n + x.ton.length, 0);
 function abschnitt(ton) {
-    const x = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, ton, ziel: o.ziel(), at: Date.now() };
-    if (!x.ziel) return;
-    schlange.push(x);
+    if (!jetzt) return;
+    const x = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, gid: jetzt.id, ton, ziel: jetzt.ziel, at: Date.now() };
+    jetzt.saetze.push(x);
     imSpeicher(s => s.put(x));
-    if (laengen() > RATE * MAX_WARTEND_S) {
-        while (laengen() > RATE * MAX_WARTEND_S) { const weg = schlange.shift(); imSpeicher(s => s.delete(weg.id)); }
-        o.hinweis('Es warten schon sehr viele Sätze. Die ältesten konnte ich nicht behalten, bitte prüfe die Liste.');
-    }
-    melde();
-    pumpe();
+    merke(); melde(); pumpe();
 }
+function beendeGespraech() {
+    const g = jetzt;
+    jetzt = null;
+    if (!g) return;
+    g.zu = true;
+    // Nichts gesagt: nichts zu tun
+    if (!g.saetze.length && !g.text && !g.ja.length) { gespraeche = gespraeche.filter(x => x !== g); o.beiFertig({ ziel: g.ziel, id: g.id, items: [], remove: [], unklar: [], leer: true }); }
+    merke();
+}
+/** Chip im Entwurf angetippt: weglassen, oder ein unsicheres Wort bestätigen */
+export function lassWeg(name) { if (jetzt) { jetzt.weg.push(name); jetzt.ja = jetzt.ja.filter(x => !gleich(x.name, name)); merke(); zeigeEntwurf(jetzt); } }
+export function bestaetige(eintrag) { if (jetzt) { jetzt.ja.push({ name: eintrag.name, qty: eintrag.qty || null }); merke(); zeigeEntwurf(jetzt); } }
+
+const gleich = (a, b) => { const x = findeAufListe(a, [{ name: b }]); return !!x && !x.ungenau; };
+// Was der Mensch angetippt hat, gilt immer mehr als die KI
+function geordnet(g, r) {
+    const items = [], unklar = [];
+    for (const i of r.items) {
+        if (g.weg.some(w => gleich(w, i.name)) && !g.ja.some(j => gleich(j.name, i.name))) continue;
+        (i.sure || g.ja.some(j => gleich(j.name, i.name)) ? items : unklar).push(i);
+    }
+    for (const j of g.ja) if (!items.some(i => gleich(i.name, j.name))) items.push(j);
+    return { items, unklar, remove: r.remove.filter(x => !g.weg.some(w => gleich(w, x.name))) };
+}
+const zeigeEntwurf = g => { if (g === jetzt || (g.zu && !jetzt)) o.beiEntwurf({ id: g.id, ziel: g.ziel, text: g.letzter || '', ...geordnet(g, g.entwurf || { items: [], remove: [] }) }); };
 
 // ===== SCHLANGE → SERVER =====
 export function alsWav(teile) {
@@ -236,90 +270,108 @@ export function alsWav(teile) {
     return new Blob([puffer], { type: 'audio/wav' });
 }
 
-// Der alte Server verträgt nur wenige Anfragen pro Minute: dann größere Pakete schnüren
-async function pruefeServer() {
-    if (abstand !== null) return;
-    try {
-        const r = await fetch(SERVER + '/health');
-        abstand = (await r.json()).version >= 3 ? 700 : 4500;
-    } catch (e) { /* nächstes Mal */ }
-}
-
 function pumpe() {
     clearTimeout(uhr);
-    if (sendet || !schlange.length) return;
+    if (sendet || !gespraeche.length) return;
+    const g = gespraeche.find(x => x.zu || x.saetze.some(y => !y.da));
+    if (!g) return;
     if (!navigator.onLine) { melde(); return; }
     const warte = naechster - Date.now();
     if (warte > 0) { uhr = setTimeout(pumpe, warte + 20); return; }
-    sende();
+    arbeite(g);
 }
+const sekunden = l => l.reduce((n, x) => n + x.ton.length / RATE + 0.35, 0);   // 0,35 s Pause zwischen den Sätzen
+const brauchbar = r => r && Array.isArray(r.items) && Array.isArray(r.remove);
 
-async function sende() {
+async function arbeite(g) {
     sendet = true;
-    // Nur Sätze für dieselbe Liste zusammenlegen; nach Fehlern kleinere Pakete schicken
-    const hoechstens = RATE * Math.max(4, MAX_SENDEN_S / 2 ** fehlversuche);
-    const teile = [];
-    let n = 0;
-    while (schlange.length && (!teile.length || (schlange[0].ziel === teile[0].ziel && n + schlange[0].ton.length < hoechstens))) { n += schlange[0].ton.length; teile.push(schlange.shift()); }
-    const ziel = teile[0].ziel;
     melde();
-    let ergebnis = null, warte = 0, kaputt = false;
+    const offen = g.saetze.filter(x => !x.da), ganz = g.zu && !g.stueck && g.saetze.length && sekunden(g.saetze) <= GANZ_S;
+    // Schluss: alles am Stück. Sonst erst die neuen Sätze, höchstens 15 Sekunden auf einmal
+    const schluss = g.zu && (ganz || !offen.length);
+    let teile = [];
+    if (ganz) teile = g.saetze;
+    else for (const x of offen) { if (teile.length && sekunden([...teile, x]) > (g.klein ? 0 : Math.max(4, MAX_SENDEN_S / 2 ** g.mal))) break; teile.push(x); }
+    let r = null, warte = 0, kaputt = false;
     try {
-        if (abstand === null) await pruefeServer();
-        const neu = abstand === null || abstand < 4000;
-        const produkte = o.produkte(ziel).slice(0, 200).map(p => ({ id: p.id, name: p.name, qty: p.qty || null })), ton = alsWav(teile.map(x => x.ton));
-        let f;
-        if (neu) {
-            const k = new TextEncoder().encode(JSON.stringify({ products: produkte, knownNames: o.bekannt(ziel).slice(0, 80) }));
-            f = new Blob([new Uint32Array([k.length]), k, ton], { type: 'application/octet-stream' });
-        } else {
-            f = new FormData();
-            f.append('audio', ton, 'befehl.wav');
-            f.append('products', JSON.stringify(produkte));
-            f.append('knownNames', JSON.stringify(o.bekannt(ziel)));
-        }
-        const token = await o.token();
-        const c = new AbortController();
-        const grenze = setTimeout(() => c.abort(), 30000 + (n / RATE) * 1500);
-        try {
-            const r = await fetch(SERVER + (neu ? '/ton' : '/voice'), { method: 'POST', body: f, signal: c.signal, headers: token ? { Authorization: 'Bearer ' + token } : {} });
-            if (r.ok) ergebnis = await r.json();
-            else {
-                warte = (Number(r.headers.get('Retry-After')) || 0) * 1000;
-                // Diese Aufnahme nimmt der Server nie an: nicht ewig wiederholen
-                if ([400, 413].includes(r.status) || (r.status === 500 && (teile[0].mal = (teile[0].mal || 0) + 1) >= 4)) kaputt = true;
-                throw new Error('HTTP ' + r.status);
-            }
-        } finally { clearTimeout(grenze); }
-        if (!Array.isArray(ergebnis?.actions)) throw new Error('Antwort unlesbar');
-        fehlversuche = 0;
-        naechster = Date.now() + (abstand ?? 1500);
+        r = await frageServer(g, teile, schluss);
+        g.mal = fehlversuche = g.f500 = 0;
+        naechster = 0;
     } catch (e) {
-        // Nichts geht verloren: zurück an den Anfang der Schlange
-        if (kaputt) { teile.forEach(x => imSpeicher(s => s.delete(x.id))); o.hinweis('Einen Satz konnte ich nicht verstehen. Bitte sag ihn noch einmal.'); }
-        else schlange.unshift(...teile);
-        fehlversuche++;
-        naechster = Date.now() + Math.min(60000, Math.max(warte, 2000 * 2 ** Math.min(fehlversuche - 1, 4)));
+        warte = e.warte || 0;
+        if (e.status === 500) g.f500 = (g.f500 || 0) + 1;
+        kaputt = [400, 413].includes(e.status) || g.f500 >= 4;
+        g.mal++; fehlversuche++;
+        naechster = Date.now() + Math.min(60000, Math.max(warte, 1500 * 2 ** Math.min(fehlversuche - 1, 5)));
         o.protokoll('Sprache', e);
-        // Server länger weg: ab jetzt mit der Erkennung des Browsers weiterhören
-        // (nicht auf iPhone und iPad: dort beendet das nur die Aufnahme)
         if (an && motor === 'ton' && fehlversuche >= 3 && Erkennung() && navigator.onLine && !istApple()) wechsleZuBrowser();
     }
     sendet = false;
-    if (ergebnis) { uebernimm(ergebnis, ziel); teile.forEach(x => imSpeicher(s => s.delete(x.id))); }
+    if (r) {
+        teile.forEach(x => { x.da = true; });
+        // Beim Schluss darf ein schlechteres zweites Hören nichts kosten: beide Mitschriften gingen an die KI
+        if (!schluss) { g.letzter = String(r.transcript || '').slice(g.text.length).trim() || g.letzter; g.text = String(r.transcript || g.text); }
+        g.entwurf = r;
+        merke();
+        if (schluss) schliesseAb(g, r); else zeigeEntwurf(g);
+    } else if (kaputt) {
+        g.f500 = 0; naechster = Date.now() + 1000;
+        if (ganz) g.stueck = true;   // am Stück geht es nicht: Satz für Satz weitermachen, nichts wegwerfen
+        else if (teile.length > 1) g.klein = true;   // kleinere Pakete, bis nur noch der eine schlechte Satz übrig ist
+        else if (teile.length) {
+            imSpeicher(s => s.delete(teile[0].id));
+            g.saetze = g.saetze.filter(x => x !== teile[0]);
+            o.hinweis('Einen Satz konnte ich nicht verstehen. Bitte sag ihn noch einmal.');
+            if (g.zu && !g.saetze.length && !g.text && !g.ja.length) schliesseAb(g, { items: [], remove: [] });
+        } else schliesseAb(g, g.entwurf || { items: [], remove: [] });
+    } else if (g.zu && g.mal >= 3 && g.entwurf && !offen.length) {
+        // Alles ist schon verstanden, nur die letzte Zusammenfassung klappt nicht: den Entwurf nehmen
+        schliesseAb(g, g.entwurf);
+    }
     melde();
     pumpe();
 }
 
-const istApple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent)) || matchMedia('(display-mode: standalone)').matches;
-
-function uebernimm(r, ziel) {
-    const text = String(r.transcript_clean || r.transcript || '').slice(0, 400);
-    if (istErfunden(text) && !r.actions.length) return;
-    const gut = r.actions.filter(a => a && ['add', 'remove', 'update_qty'].includes(a.type) && typeof a.name === 'string' && a.name.trim()).slice(0, 25);
-    const fragen = (Array.isArray(r.ask) ? r.ask : []).filter(a => a?.type === 'add' && typeof a.name === 'string' && a.name.trim()).slice(0, 5);
-    o.beiErgebnis({ ziel, text, aktionen: gut, fragen, unsicher: typeof r.confidence === 'number' && r.confidence < 0.6 });
+async function frageServer(g, teile, schluss) {
+    const kopf = { dialog: true, schluss, bisher: g.text, products: o.produkte(g.ziel).slice(0, 200).map(p => ({ id: p.id, name: p.name, qty: p.qty || null })), knownNames: o.bekannt(g.ziel).slice(0, 80) };
+    let weg = '/verstehe', body, typ = 'application/json';
+    if (teile.length) {
+        const k = new TextEncoder().encode(JSON.stringify(kopf));
+        weg = '/ton'; typ = 'application/octet-stream';
+        body = new Blob([new Uint32Array([k.length]), k, alsWav(teile.map(x => x.ton))], { type: typ });
+    } else body = JSON.stringify({ ...kopf, text: g.text });
+    const token = await o.token(), c = new AbortController();
+    const grenze = setTimeout(() => c.abort(), 26000);
+    try {
+        const r = await fetch(SERVER + weg, { method: 'POST', body, signal: c.signal, headers: { 'Content-Type': typ, ...(token ? { Authorization: 'Bearer ' + token } : {}) } });
+        if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { status: r.status, warte: (Number(r.headers.get('Retry-After')) || 0) * 1000 });
+        const j = await r.json();
+        if (!brauchbar(j)) throw new Error('Antwort unlesbar');
+        return j;
+    } finally { clearTimeout(grenze); }
 }
+
+/** Lässt die KI Produkte in Abteilungen einsortieren: {Name: Abteilung} */
+export async function sortiere(namen, laden) {
+    const token = await o.token(), c = new AbortController(), uhr_ = setTimeout(() => c.abort(), 25000);
+    try {
+        const r = await fetch(SERVER + '/sortiere', { method: 'POST', signal: c.signal, body: JSON.stringify({ namen, laden }), headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) } });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const j = await r.json();
+        if (!j?.abteilungen) throw new Error('Antwort unlesbar');
+        return j.abteilungen;
+    } finally { clearTimeout(uhr_); }
+}
+
+function schliesseAb(g, r) {
+    gespraeche = gespraeche.filter(x => x !== g);
+    const e = geordnet(g, r);
+    o.beiFertig({ ziel: g.ziel, id: g.id, ...e });
+    g.saetze.forEach(x => imSpeicher(s => s.delete(x.id)));
+    merke();
+}
+
+const istApple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent)) || matchMedia('(display-mode: standalone)').matches;
 
 // ===== RESERVE: ERKENNUNG DES BROWSERS =====
 function wechsleZuBrowser() {
@@ -345,8 +397,12 @@ function starteBrowser() {
             for (let i = ev.resultIndex; i < ev.results.length; i++) {
                 const t = ev.results[i][0].transcript;
                 if (ev.results[i].isFinal) {
-                    const v = verstehe(t, o.produkte(o.ziel()));
-                    o.beiErgebnis({ ziel: o.ziel(), text: t.trim(), aktionen: v.actions, unsicher: !v.einfach && v.actions.length > 0 });
+                    if (!jetzt) continue;
+                    jetzt.letzter = t.trim();
+                    jetzt.text = (jetzt.text + ' ' + t.trim()).trim();
+                    const v = verstehe(jetzt.text, o.produkte(jetzt.ziel));
+                    jetzt.entwurf = { items: v.actions.filter(a => a.type !== 'remove').map(a => ({ name: a.name, qty: a.qty, sure: v.einfach })), remove: v.actions.filter(a => a.type === 'remove').map(a => ({ id: a.id, name: a.name })) };
+                    merke(); zeigeEntwurf(jetzt);
                 } else vorlaeufig += t;
             }
             if (vorlaeufig) o.beiText(vorlaeufig.trim());

@@ -1,7 +1,7 @@
 // Versteht getippte und gesprochene Einkaufssätze ohne KI. Läuft in der App und im Sprach-Server.
 // Ergebnis: { actions: [{type: add|remove|update_qty, name, qty, id?}], einfach }
 // einfach = true: Der Satz war eindeutig, die KI wird dafür nicht gebraucht.
-import { erkenneAbteilung, falten, stamm } from './abteilungen.js?v=3.0.0';
+import { erkenneAbteilung, falten, stamm } from './abteilungen.js?v=3.1.0';
 
 const ZAHLEN = {
     ein: 1, eine: 1, einen: 1, einem: 1, einer: 1, eins: 1, zwei: 2, zwo: 2, drei: 3, vier: 4, fünf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9,
@@ -21,7 +21,7 @@ const phrasen = s => s.split('|').map(p => p.split(' ')).sort((a, b) => b.length
 // Füllwörter und Rahmen um das eigentliche Produkt
 const FUELL = phrasen('ähm|äh|ähh|öhm|öh|hm|hmm|mh|also|halt|mal|bitte|noch|so|ja|okay|ok|gut|eben|nochmal|dann|außerdem|ach|ach ja|ach so|oh|na|glaub ich|glaube ich|denke ich|oder so|irgendwie|eigentlich|einfach|auch|auch noch|vielleicht|genau|und|' +
     'wir brauchen|wir bräuchten|ich brauche|ich brauch|ich bräuchte|brauchen wir|bräuchten wir|brauche ich|brauch ich|brauchen|brauche|wir müssen|wir wollen|ich will|ich möchte|ich hätte gern|ich hätte gerne|es fehlt|es fehlen|uns fehlt|uns fehlen|fehlt|fehlen|haben wir keine|haben wir kein|haben wir keinen|wir haben keine|wir haben kein|wir haben keinen|' +
-    'kauf|kaufe|kaufen|einkaufen|besorgen|besorg|holen|hol|bring|bringe|mitbringen|mitnehmen|setz|setze|setzen|mir|uns|schreib|schreibe|schreiben|pack|packe|tu|tue|füg|füge|hinzu|hinzufügen|mach|mache|nimm|kannst du|könntest du|du|' +
+    'kauf|kaufe|kaufen|einkaufen|besorgen|besorg|holen|hol|bring|bringe|mitbringen|mitnehmen|setz|setze|setzen|mir|uns|schreib|schreibe|schreiben|packe|tu|tue|füg|füge|hinzu|hinzufügen|mach|mache|nimm|kannst du|könntest du|du|' +
     'auf die liste|auf|auf die einkaufsliste|auf meine liste|auf der liste|in die liste|zur liste|zur einkaufsliste|dazu|drauf|mit drauf|mit auf die liste|aufschreiben|eintragen|ein paar|paar|etwas|bisschen|ein bisschen|ein wenig|noch mehr|alle|leer|ist leer|sind leer|ist alle|sind alle');
 const ARTIKEL = new Set(['der', 'die', 'das', 'den', 'dem', 'des', 'von', 'vom', 'mit', 'für', 'unser', 'unsere', 'meine', 'mein']);
 // Ganzer Teilsatz nimmt das zuletzt Genannte zurück
@@ -51,7 +51,7 @@ function schneide(tokens, liste, wo = 'überall') {
     return { t, traf };
 }
 
-function zahl(w) {
+export function zahl(w) {
     if (/^\d+([.,]\d+)?$/.test(w)) return parseFloat(w.replace(',', '.'));
     return Object.prototype.hasOwnProperty.call(ZAHLEN, klein(w)) ? ZAHLEN[klein(w)] : null;
 }
@@ -142,9 +142,26 @@ export function findeAufListe(name, liste) {
     return null;
 }
 
+// Die Spracherkennung setzt oft keine Kommas: „6 Eier 2 Liter Milch“ → „6 Eier, 2 Liter Milch“
+function trenneMengen(text) {
+    return text.split(/([.!?;,…\n]+)/).map(stueck => {
+        const t = stueck.split(' ');
+        const einheit = w => Object.prototype.hasOwnProperty.call(EINHEITEN, klein(w || '').replace('.', ''));
+        const istZahl = w => !!w && zahl(w.replace('§', ',')) !== null && !/^ein/i.test(w);
+        // Nur wenn der Satz mit einer Menge beginnt, gehört jede weitere Zahl zum Produkt danach
+        const start = t.findIndex(w => istZahl(w));
+        if (start < 0 || t.slice(0, start).some(w => erkenneAbteilung(w).sicher)) return stueck;
+        for (let i = start + 1; i < t.length - 1; i++) {
+            const danach = einheit(t[i + 1]) ? t[i + 2] : t[i + 1];
+            if (istZahl(t[i]) && !istZahl(t[i - 1]) && !einheit(t[i - 1]) && !/^(und|typ|nr|nummer|größe)$/i.test(t[i - 1]) && danach && /^\p{Lu}\p{L}{2}/u.test(danach) && !/^(Käse|Jahreszeiten)$/.test(danach)) t[i - 1] += ',';
+        }
+        return t.join(' ');
+    }).join('');
+}
+
 /** Hauptfunktion: Satz + aktuelle Liste → Aktionen */
 export function verstehe(text, liste = []) {
-    const roh = String(text || '').replace(/[„“”"«»()[\]]/g, ' ').replace(/(\d)[.,](\d)/g, '$1§$2').replace(/(\d)\s*(kg|g|ml|l|x)(?=[\s,.;!?]|$)/gi, '$1 $2').replace(/\s+/g, ' ').trim();
+    const roh = String(text || '').replace(/[„“”"«»()[\]]/g, ' ').replace(/(\d)\.(?=\d{3}(?!\d))/g, '$1').replace(/(\d)[.,](\d)/g, '$1§$2').replace(/(\d)\s*(kg|g|ml|l|x)(?=[\s,.;!?]|$)/gi, '$1 $2').replace(/\s+/g, ' ').trim();
     const aktionen = [];
     let einfach = true;
     const nimmZurueck = name => {
@@ -158,7 +175,7 @@ export function verstehe(text, liste = []) {
         else einfach = false;
     };
 
-    for (const satz of roh.split(/[.!?;…\n]+/)) {
+    for (const satz of trenneMengen(roh).split(/[.!?;…\n]+/)) {
         const wegSatz = WEG_SATZ.test(klein(satz.trim()));
         for (const teil of satz.split(/\s*,\s*|\s+(?:und|sowie|plus|außerdem|dazu noch)\s+/i)) {
             let t = teil.replace(/§/g, ',').split(/\s+/).map(w => w.replace(/^[-–:]+|[-–:]+$/g, '')).filter(Boolean);
@@ -179,6 +196,10 @@ export function verstehe(text, liste = []) {
             const meine = t.findIndex((w, i) => klein(w) === 'ich' && /^mein(e|te)?$/.test(klein(t[i + 1] || '')));
             const ab = k >= 0 ? [k, 1] : meine >= 0 ? [meine, 2] : null;
             if (ab) { if (ab[0] === 0 && !/^(nicht|keine?n?|doch)$/.test(klein(t[ab[1]] || ''))) nimmZurueck(); t = t.slice(ab[0] + ab[1]); if (!t.length) continue; }
+
+            // „Mandarinen, doch lieber Äpfel“, „nein, dann lieber Äpfel“: ersetzt das eben Genannte
+            const lieber = /^((?:ach |ja |dann |äh |ähm )*(?:doch lieber|lieber doch|lieber|doch eher) )(?!nicht|keine?n?\b)/.exec(t.map(klein).join(' ') + ' ');
+            if (lieber && t.length > lieber[1].trim().split(' ').length) { if (!ab) nimmZurueck(); t = t.slice(lieber[1].trim().split(' ').length); }
 
             // Verneinung: „nicht Äpfel“, „keine Butter“, „das Brot doch nicht“
             const ohneFuell = schneide(t, phrasen('ach|ähm|äh|also|aber|bitte|halt')).t;
@@ -235,7 +256,7 @@ export function verstehe(text, liste = []) {
         || dazu.some(a => /^(kilo|gramm|liter|stück|flaschen?|tafeln?|dosen?|packung(en)?|bund|netz|becher|dutzend)$/i.test(a.name))
         || (dazu.length && eindeutig.some(a => a.type === 'remove'))
         || (WEG_SATZ.test(klein(roh)) && /\s(drauf|dazu|auf|hinzu)([\s.,!]|$)/i.test(roh))) einfach = false;
-    return { actions: eindeutig.slice(0, 25), einfach: einfach && eindeutig.length > 0 };
+    return { actions: eindeutig.slice(0, 80), einfach: einfach && eindeutig.length > 0 };
 }
 
 /** Getippter Text: nur an Kommas trennen und Mengen lesen, sonst nichts deuten. */
