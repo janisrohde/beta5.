@@ -325,7 +325,7 @@ async function arbeite(g) {
             g.saetze = g.saetze.filter(x => x !== teile[0]);
             o.hinweis('Einen Satz konnte ich nicht verstehen. Bitte sag ihn noch einmal.');
             if (g.zu && !g.saetze.length && !g.text && !g.ja.length) schliesseAb(g, { items: [], remove: [] });
-        } else schliesseAb(g, g.entwurf || { items: [], remove: [] });
+        } else schliesseAb(g, g.entwurf || ohneServer(g));
     } else if (g.zu && g.mal >= 3 && g.entwurf && !offen.length) {
         // Alles ist schon verstanden, nur die letzte Zusammenfassung klappt nicht: den Entwurf nehmen
         schliesseAb(g, g.entwurf);
@@ -363,6 +363,12 @@ export async function sortiere(namen, laden) {
         if (!j?.abteilungen) throw new Error('Antwort unlesbar');
         return j.abteilungen;
     } finally { clearTimeout(uhr_); }
+}
+
+// Server lehnt dauerhaft ab: das schon Gehörte mit den Grundregeln lesen und nur anbieten
+function ohneServer(g) {
+    const v = verstehe(g.text, o.produkte(g.ziel));
+    return { items: v.actions.filter(a => a.type !== 'remove').map(a => ({ name: a.name, qty: a.qty || null, sure: false })), remove: [] };
 }
 
 function schliesseAb(g, r) {
